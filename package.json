@@ -1,16 +1,20 @@
 {
   "name": "hamle",
-  "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "version": "2.0.0",
+  "description": "HAMLE — tarihi savaşlar, tam komuta, 3D",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "node test/balance.js all 100 && node test/touch.js",
+    "shots": "node test/shots.js",
+    "build:three": "esbuild vendor-src/three-entry.js --bundle --minify --format=iife --global-name=THREE --outfile=vendor/three.min.js --legal-comments=eof"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "type": "commonjs",
   "devDependencies": {
-    "playwright": "^1.66.0"
-  }
+    "esbuild": "^0.28.2",
+    "playwright": "^1.66.0",
+    "three": "^0.187.0"
+  },
+  "private": true
 }

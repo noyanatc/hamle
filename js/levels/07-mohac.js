@@ -4,7 +4,7 @@
     { kind: 'river', pts: [[960, 0], [930, 400], [975, 800], [940, 1200], [970, 1500]], w: 40 },
     { kind: 'marsh', x: 860, y: 520, rx: 110, ry: 330 },
     { kind: 'river', pts: [[860, 300], [700, 250], [520, 200], [300, 150], [0, 120]], w: 10, decor: true, creek: true },
-    { kind: 'hill', x: 500, y: 1400, rx: 420, ry: 90 },
+    { kind: 'hill', x: 500, y: 1400, rx: 420, ry: 90, h: 60 },
     { kind: 'label', x: 965, y: 640, text: 'Tuna', small: true, rot: 1.5 },
     { kind: 'label', x: 380, y: 130, text: 'Csele deresi', small: true },
     { kind: 'label', x: 500, y: 760, text: 'Mohaç Ovası' }
@@ -40,14 +40,15 @@
     events: [
       { id: 'csele', text: 'II. Lajos savaş alanından kaçarken taşkın Csele deresinde boğuldu.', test: (S) => S.units.some((u) => u.id === 'lajos' && u.state === 'rout'), run: () => {} }
     ],
-    cards: ['feint', 'wagonfort', 'flank', 'charge', 'holdline'],
     lowLoss: 12,
+    wagons: true,
     foeBoost: { mul: 1.4, morale: 1.2 },
-    best: { place: { rumeli: 'on_merkez', yeniceri: 'on_sag', topcu: 'padisah', anadolu: 'sag_kanat', akinci: 'sol_kanat' }, cards: { rumeli: 'feint', topcu: 'wagonfort', akinci: 'flank' } },
-    solution: function (plan, L) {
-      const cards = L.player.map((u) => H.cardOf(plan, u.id));
-      return cards.includes('feint') && cards.includes('wagonfort') && cards.includes('flank');
+    script: {
+      pos: { rumeli: { x: 500, y: 960 }, yeniceri: { x: 700, y: 980 }, topcu: { x: 500, y: 1200 }, anadolu: { x: 760, y: 1150 }, akinci: { x: 120, y: 1100 } },
+      orders: { rumeli: 'feint', topcu: 'hold', akinci: 'flank' }
     },
+    tactic: (S) => !!S.marks.feint && !!S.marks.lured && !!S.marks.flank,
+    tacticText: 'Rumeli sipahileri çekilip yolu açtı; Macar şövalyeleri zincirli topların önüne yığıldı, akıncılar arkadan sardı.',
     hints: [
       'Macar şövalyelerinin ilk hücumu çok sert. Onu karşılamak zorunda mısın, yoksa başka bir yere mi yönlendirmelisin?',
       'Ön hattaki birlik çekilirse şövalyeler peşinden gelir. Tam o yolun sonunda neyin beklemesini isterdin? Kanatlar da boş durmasın.'
@@ -92,12 +93,14 @@
       { id: 'akinci', type: 'lcav', name: 'Akıncılar', short: 'Akıncılar', men: 8000, x: 120, y: 400, ai: 'flank' },
       { id: 'anadolu', type: 'hcav', name: 'Anadolu sipahileri', short: 'Anadolu', men: 10000, x: 760, y: 350, ai: 'reserve' }
     ],
-    cards: ['discipline', 'discipline', 'guardflank', 'flank', 'charge'],
     lowLoss: 30,
     foeBoost: { mul: 1.0, morale: 1.0 },
-    best: { place: { tomori: 'sol_kanat', hsag: 'arka', hpiyade: 'sag', lajos: 'merkez', htop: 'sol' }, cards: { lajos: 'discipline', hsag: 'discipline', hpiyade: 'guardflank' } },
-    solution: function (plan, L) { const m = H.unitAt(plan, L, 'merkez'); return !!m && H.cardOf(plan, m.id) === 'discipline'; },
-    solutionLabel: 'Tuzağa düşme',
+    script: {
+      pos: { tomori: { x: 120, y: 1120 }, hsag: { x: 500, y: 1200 }, hpiyade: { x: 700, y: 1030 }, lajos: { x: 500, y: 1000 }, htop: { x: 300, y: 1030 } },
+      set: { lajos: { pursue: false }, hsag: { pursue: false }, hpiyade: { form: 'crescent' } }
+    },
+    tactic: (S) => !S.marks.wagonTrap,
+    tacticLabel: 'Tuzağa düşme',
     hints: [
       'Kaçan Rumeli süvarisinin peşine düşen şövalyeler doğrudan topların önüne gider. Hücumu başka bir yöne çevirebilir misin?',
       'Şövalyelerini disiplinli tut; hızlı süvarini yan taraftan topların arkasına dolandır.'

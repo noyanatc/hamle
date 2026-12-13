@@ -34,15 +34,18 @@
       { id: 'lejyon_g', type: 'hinf', name: 'Lejyonlar (sağ)', short: 'Lejyonlar', men: 24000, x: 590, y: 520, ai: 'push', delay: 2, noPursue: true, params: { lane: 1.2 } },
       { id: 'msuvari', type: 'hcav', name: 'Müttefik süvarisi (Varro)', short: 'Müttefik süvari', men: 3600, x: 820, y: 440, ai: 'advance', delay: 2 }
     ],
-    cards: ['yield', 'pincer', 'pincer', 'flank', 'feint'],
     lowLoss: 20,
     foeBoost: { mul: 1.45, morale: 1.3 },
-    best: { place: { galya: 'merkez', libya1: 'sol_ic', libya2: 'sag_ic', hasdrubal: 'sol_kanat', numidya: 'sag_kanat' }, cards: { galya: 'yield', libya1: 'pincer', libya2: 'pincer', hasdrubal: 'flank' } },
-    solution: function (plan, L) {
-      if (H.cardOf(plan, 'galya') !== 'yield' || H.slotOf(plan, L, 'galya') !== 'merkez') return false;
-      if (H.cardOf(plan, 'libya1') !== 'pincer' || H.cardOf(plan, 'libya2') !== 'pincer') return false;
-      return H.cardOf(plan, 'hasdrubal') === 'flank';
+    script: {
+      pos: { galya: { x: 500, y: 1010 }, libya1: { x: 310, y: 1040 }, libya2: { x: 690, y: 1040 }, hasdrubal: { x: 190, y: 1060 }, numidya: { x: 820, y: 1060 } },
+      set: { galya: { form: 'crescent' } },
+      orders: { galya: 'hold', hasdrubal: 'flank' },
+      triggers: [
+        { id: 'kiskac', when: (S, H) => { const g = H.U(S, 'galya'); return !!g && g.yielded > 70; }, uids: ['libya1', 'libya2'], o: 'charge', text: 'Romalılar içeri doldu: Libyalılar iki yandan kapatıyor.' }
+      ]
     },
+    tactic: (S) => !!S.marks.yield && (S.marks.encircle || 0) >= 2,
+    tacticText: 'Merkez dağılmadan esnedi, Romalılar içeri doldu ve çember kapandı.',
     hints: [
       'Romalılar çok kalabalık ve merkeze yükleniyor. Merkezin dayanmak yerine başka bir şey yapabilir mi?',
       'Merkez dağılmadan geri esnerse Romalılar içeri dolar. İki yanında bekleyen ağır piyade ve kanattaki süvari o anda ne yapmalı?'
@@ -94,12 +97,17 @@
       { id: 'hannibal', type: 'inf', name: 'Hannibal ve karargâh', short: 'Hannibal', men: 2000, x: 500, y: 330, ai: 'hold', commander: true }
     ],
     defaultBeh: 'advance',
-    cards: ['guardflank', 'guardflank', 'reserve', 'flank', 'charge'],
     lowLoss: 25,
+    timeWin: 0.5,
     foeBoost: { mul: 1.15, morale: 1.1 },
-    best: { place: {}, cards: { lejyon_s: 'guardflank', lejyon_g: 'guardflank', triarii: 'reserve', msuvari: 'flank' } },
-    solution: function (plan) { return H.cardOf(plan, 'lejyon_s') === 'guardflank' && H.cardOf(plan, 'lejyon_g') === 'guardflank'; },
-    solutionLabel: 'Kıskacı boşa çıkar',
+    script: {
+      pos: {},
+      set: { lejyon_s: { form: 'crescent' }, lejyon_g: { form: 'crescent' } },
+      orders: { triarii: 'hold', msuvari: 'flank', lejyon_s: 'hold', lejyon_m: 'hold', lejyon_g: 'hold', rsuvari: 'hold' },
+      triggers: [{ id: 'ileri', when: (S) => S.t > 15, uids: ['lejyon_s', 'lejyon_m', 'lejyon_g'], o: 'charge', text: 'Kartaca süvarisi yoruldu: lejyonlar sıkı düzende ileri.' }]
+    },
+    tactic: (S) => (S.marks.enc0 || 0) < 2,
+    tacticLabel: 'Kıskacı boşa çıkar',
     hints: [
       'Merkezin içeri dalarsa yanların açık kalır. Yandan gelecek darbeye hazır olan kim?',
       'Kenardaki lejyonların yüzünü yanlara çevir; arkadan dolanacak süvariyi karşılayacak bir yedeğin olsun.'

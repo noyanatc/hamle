@@ -8,8 +8,8 @@
     terrain: [
       { kind: 'lake', x: 860, y: 1400, rx: 260, ry: 160 },
       { kind: 'label', x: 840, y: 1420, text: 'Taberiye Gölü', small: true },
-      { kind: 'hill', x: 640, y: 560, rx: 120, ry: 70 },
-      { kind: 'hill', x: 790, y: 540, rx: 95, ry: 60 },
+      { kind: 'hill', x: 640, y: 560, rx: 120, ry: 70, h: 105, peak: true },
+      { kind: 'hill', x: 790, y: 540, rx: 95, ry: 60, h: 90, peak: true },
       { kind: 'label', x: 715, y: 470, text: 'Hattin Boynuzları', small: true },
       { kind: 'brush', x: 560, y: 560, rx: 380, ry: 200 },
       { kind: 'spring', x: 140, y: 760, label: 'Pınarlar' },
@@ -40,15 +40,18 @@
       { id: 'piyade', type: 'inf', name: 'Haçlı piyadesi', short: 'Piyade', men: 15000, x: 480, y: 450, ai: 'push', delay: 3, moraleMul: 1.1 },
       { id: 'turkopol', type: 'lcav', name: 'Turkopoller', short: 'Turkopoller', men: 2500, x: 260, y: 420, ai: 'advance', delay: 3 }
     ],
-    cards: ['cutwater', 'fire', 'flank', 'charge', 'feint'],
     lowLoss: 15,
-    foeBoost: { mul: 1.0, morale: 1.0 },
-    best: { place: {}, cards: { okcular: 'cutwater', gokbori: 'fire', takiyuddin: 'flank' } },
-    solution: function (plan, L) {
-      let w = false, f = false;
-      for (const u of L.player) { const c = H.cardOf(plan, u.id); if (c === 'cutwater') w = true; if (c === 'fire') f = true; }
-      return w && f;
+    foeBoost: { mul: 1.8, morale: 1.45 },
+    script: {
+      pos: {},
+      orders: { okcular: { type: 'move', pts: [[140, 760]] }, gokbori: { type: 'move', pts: [[900, 640]] }, selahaddin: 'retreat', piyade: 'retreat', takiyuddin: 'retreat' },
+      triggers: [
+        { id: 'oksaldir', when: (S) => S.flags.water && S.t - S.flags.water.t > 10, uids: ['okcular'], o: 'charge' },
+        { id: 'goksaldir', when: (S) => S.flags.fire && S.t - S.flags.fire.t > 10, uids: ['gokbori'], o: 'charge' }
+      ]
     },
+    tactic: (S) => !!S.marks.water && !!S.marks.fire,
+    tacticText: 'Su kaynağı tutuldu, kuru çalılar tutuşturuldu; susuz ve dumanlı Haçlı ordusu çözüldü.',
     hints: [
       'Haçlıların gücü ağır şövalyelerinde, zaafı ise bu sıcakta. Onları savaşmadan önce yıpratabilir misin?',
       'Haçlılar suya ulaşmak için ilerliyor. Pınarları kim tutuyor? Ve rüzgârın estiği yönde kuru çalılar var.'

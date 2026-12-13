@@ -1,8 +1,8 @@
 /* Bölüm 3 — Malazgirt, 1071 */
 (function (H) {
   const terrain = [
-    { kind: 'hill', x: 90, y: 860, rx: 150, ry: 210 },
-    { kind: 'hill', x: 910, y: 860, rx: 150, ry: 210 },
+    { kind: 'hill', x: 90, y: 860, rx: 150, ry: 210, h: 75 },
+    { kind: 'hill', x: 910, y: 860, rx: 150, ry: 210, h: 75 },
     { kind: 'hill', x: 500, y: 1420, rx: 260, ry: 70, decor: true },
     { kind: 'fort', x: 500, y: 70, label: 'Malazgirt Kalesi' },
     { kind: 'label', x: 500, y: 760, text: 'Malazgirt Ovası' },
@@ -51,16 +51,15 @@
         }
       }
     ],
-    cards: ['feint', 'ambush', 'ambush', 'holdline', 'charge'],
     lowLoss: 15,
     foeBoost: { mul: 1.3, morale: 1.2 },
-    best: { place: { alparslan: 'merkez', gulam: 'arka', sol: 'sol_tepe', sag: 'sag_tepe' }, cards: { alparslan: 'feint', sol: 'ambush', sag: 'ambush' } },
-    solution: function (plan, L) {
-      // sahte kaçış + gizli noktalarda en az bir pusu, toplam iki pusu
-      const cards = L.player.map((u) => H.cardOf(plan, u.id));
-      if (!cards.includes('feint') || cards.filter((c) => c === 'ambush').length < 2) return false;
-      return L.player.some((u) => H.cardOf(plan, u.id) === 'ambush' && L.slots.find((s) => s.id === H.slotOf(plan, L, u.id)).cover);
+    script: {
+      pos: { alparslan: { x: 500, y: 1000 }, gulam: { x: 500, y: 1250 }, sol: { x: 110, y: 900 }, sag: { x: 890, y: 900 } },
+      orders: { alparslan: 'feint', sol: 'ambush', sag: 'ambush' }
     },
+    tactic: (S) => !!S.marks.feint && !!S.marks.lured && (S.marks.ambush || 0) >= 1,
+    tacticText: 'Merkez kaçar gibi çekildi, Bizanslılar peşine düştü ve tepelerdeki pusu kapandı.',
+    noyanPlan: { pos: { sol: { x: 260, y: 1040 }, sag: { x: 740, y: 1040 }, gulam: { x: 500, y: 1000 }, alparslan: { x: 500, y: 1250 } }, orders: { sol: 'ambush', sag: 'ambush', gulam: 'feint', alparslan: 'charge' } },
     hints: [
       'Bizans ağır birlikleri göğüs göğüse savaşta seni ezer. Onları hiç ezemeyecekleri bir yere çekebilir misin?',
       'Merkezin kaçıyormuş gibi yaparsa Bizanslılar peşine düşer. Peki iki yandaki tepelerde kim bekliyor olmalı?'
@@ -108,16 +107,19 @@
     events: [
       {
         id: 'andronikos', text: 'Andronikos Dukas artçıyla birlikte geri çekiliyor! Saflarında "İmparator yenildi" söylentisi yayılıyor.',
-        test: (S) => { const a = S.units.find((u) => u.id === 'andronikos'); return S.t > 9 && a && a.state === 'ok' && !a.loyal; },
+        test: (S) => { const a = S.units.find((u) => u.id === 'andronikos'); return S.t > 9 && a && a.state === 'ok' && !(a.order && ['charge', 'hold', 'attack', 'flank'].includes(a.order.type)); },
         run: (S) => { for (const u of S.units) { if (u.id === 'andronikos') { u.beh = 'withdraw'; u.withdrawn = true; } else if (u.side === 0 && u.state === 'ok') u.morale -= 14; } }
       }
     ],
-    cards: ['discipline', 'discipline', 'scout', 'loyal', 'charge'],
     lowLoss: 25,
     foeBoost: { mul: 2.6, morale: 1.6 },
-    best: { place: {}, cards: { romanos: 'discipline', bsag: 'discipline', bsol: 'scout', andronikos: 'loyal' } },
-    solution: function (plan) { return H.cardOf(plan, 'andronikos') === 'loyal'; },
-    solutionLabel: 'Artçıyı bağla',
+    script: {
+      pos: {},
+      set: { romanos: { pursue: false }, bsol: { pursue: false }, bsag: { pursue: false }, andronikos: { pursue: false } },
+      orders: { romanos: 'hold', bsol: 'hold', bsag: 'hold', andronikos: 'hold' }
+    },
+    tactic: (S) => !S.evDone.andronikos,
+    tacticLabel: 'Artçıyı bağla',
     hints: [
       'Kaçan düşmanın peşine düşen her birlik tuzağa yürür. Peki arkanı kime emanet ettin?',
       'Disiplinli birlikler kaçanı kovalamaz. Tepelerde ne olduğunu öğrenmek için öncü gönder; Andronikos\'u da savaşa bağla.'

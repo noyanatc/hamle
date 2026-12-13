@@ -40,6 +40,21 @@
     loyal:     { name: 'Artçıyı Bağla', desc: 'Artçı komutanı sadakate bağlanır; savaş alanını terk etmez, sonra ileri atılır.', types: null }
   };
 
+  // Tam komuta: oyuncu emirleri (ekrandaki adlarıyla)
+  H.ORDERS = {
+    charge:   { name: 'Hücum', desc: 'En yakın düşmana tüm gücüyle saldırır.' },
+    hold:     { name: 'Hattı Tut', desc: 'Yerinde kalır, zor dağılır; yorulan düşmana atılır. Okçular kazık çakar, toplar zincirlenir, hilal düzenindeki piyade esneyerek geri çekilir.' },
+    retreat:  { name: 'Geri Çekil', desc: 'Düzenli biçimde geriye çekilir ve orada tutunur.' },
+    feint:    { name: 'Sahte Geri Çekil', desc: 'İleri atılır, sonra kaçıyormuş gibi döner. Peşine düşen düşman dağılır; birlik toparlanıp geri saldırır.' },
+    ambush:   { name: 'Pusuda Bekle', desc: 'Saklanır ve düşman yaklaşınca baskın verir. Yalnızca tepe, orman ya da sisin ardında gizlenebilir; açıkta düşman seni görür.' },
+    flank:    { name: 'Kanattan Dolan', desc: 'Geniş bir yay çizip düşmanın arkasına dolanır, oradan vurur.' },
+    skirmish: { name: 'Okla Taciz Et', desc: 'Mesafeyi korur, ok atar, yaklaşılınca geri kaçar (vur-kaç). Yalnızca atıcı birlikler.' },
+    move:     { name: 'Git', desc: 'Gösterilen yere ya da çizilen yoldan gider ve orada durur.' },
+    attack:   { name: 'Saldır', desc: 'Seçilen düşman birliğine saldırır.' }
+  };
+  H.FORMS = { line: 'Geniş hat', column: 'Dar kol', wedge: 'Kama', crescent: 'Hilal' };
+  H.WARN_OPEN = 'Burası açık alan, düşman seni görür; tepe ya da ormanın arkasına çek.';
+
   // --- yardımcılar ---
   const hyp = Math.hypot;
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -71,6 +86,19 @@
   }
   H.terrainAt = terrainAt;
 
+  // gizlenebilen yerler: orman, bölümün gizli noktaları (tepe ardı, sisli vadi)
+  function coverZones(L) {
+    if (L._covers) return L._covers;
+    const z = [];
+    for (const s of L.slots || []) if (s.cover) z.push({ x: s.x, y: s.y, rx: 125, ry: 110, label: s.label });
+    for (const t of L.terrain) if (t.kind === 'forest') z.push({ x: t.x, y: t.y, rx: t.rx, ry: t.ry, forest: true });
+    for (const c of L.covers || []) z.push(c);
+    L._covers = z;
+    return z;
+  }
+  H.coverZones = coverZones;
+  H.inCover = (L, x, y) => coverZones(L).some((c) => inEll(c, x, y));
+
   function makeUnit(S, d, side, idx) {
     const T = TYPES[d.type];
     const u = {
@@ -78,7 +106,7 @@
       x: d.x, y: d.y, hx: d.x, hy: d.y,
       facing: side === 0 ? -Math.PI / 2 : Math.PI / 2,
       morale: T.morale * (d.moraleMul || 1), morale0: T.morale * (d.moraleMul || 1),
-      state: 'ok', beh: d.beh, card: d.card || null, params: d.params || {}, delay: d.delay != null ? d.delay : 0,
+      state: 'ok', beh: d.beh, card: d.card || null, params: Object.assign({}, d.params || {}), baseParams: d.params || {}, delay: d.delay != null ? d.delay : 0,
       phase: 0, ptime: 0, hidden: false, revealed: false, cover: !!d.cover, shock: false, commander: !!d.commander,
       disorder: 0, fatigue: 0, chargeT: 0, moving: 0, engaged: [], target: null, goal: null,
       fleeing: false, yielding: false, pursuing: false, loyal: false, disciplined: false,
@@ -100,20 +128,43 @@
   function defaultBeh(type) { return (type === 'arch' || type === 'art') ? 'hold' : 'advance'; }
   H.defaultBeh = defaultBeh;
 
-  /** level: bölüm verisi; plan: {place:{uid:slot}, cards:{uid:card}} */
+  /** Oyuncu birliğinin başlangıç yeri (plan.pos yoksa bölümün varsayılan noktası) */
+  function startPos(L, plan, d) {
+    const p = plan.pos && plan.pos[d.id];
+    if (p) return { x: clamp(p.x, 30, W - 30), y: clamp(p.y, deployY(L), HGT - 30) };
+    const s = L.slots.find((x) => x.id === d.slot) || L.slots[0];
+    return { x: s.x, y: s.y };
+  }
+  H.startPos = startPos;
+  function deployY(L) { return L.deployY != null ? L.deployY : Math.min.apply(null, L.slots.map((s) => s.y)) - 90; }
+  H.deployY = deployY;
+  const normOrder = (o) => (typeof o === 'string' ? { type: o } : o);
+
+  /** level: bölüm verisi; plan: {pos:{uid:{x,y}}, orders:{uid:emir}, set:{uid:{form,pace,pursue}}, script:bool} */
   function create(L, plan) {
-    const S = { L, t: 0, units: [], flags: {}, log: [], fx: [], ended: false, result: null, step: 0, evDone: {} };
+    plan = plan || {};
+    const S = { L, t: 0, units: [], flags: {}, log: [], fx: [], ended: false, result: null, step: 0, evDone: {}, marks: {}, cmds: [], warn: [] };
     const all = L.player.concat(L.enemy);
     S.maxMen = Math.max.apply(null, all.map((d) => d.men));
+    S.script = !!plan.script;
+    if (S.script && L.script) plan = Object.assign({}, L.script, { script: true });
+    S.plan = plan;
+    S.replay = plan.replay || null;
     let idx = 0;
     for (const d of L.player) {
-      const slotId = (plan.place && plan.place[d.id]) || d.slot;
-      const slot = L.slots.find((s) => s.id === slotId) || L.slots[0];
-      const card = plan.cards && plan.cards[d.id];
-      const beh = card || d.ai || L.defaultBeh || 'hold';
-      S.units.push(makeUnit(S, Object.assign({}, d, { x: slot.x, y: slot.y, beh, card, cover: !!slot.cover, slotId: slot.id,
-        delay: card ? (d.cardDelay || 0) : (d.delay != null ? d.delay : 1.2) }), 0, idx++));
+      const p = startPos(L, plan, d);
+      const u = makeUnit(S, Object.assign({}, d, { x: p.x, y: p.y, beh: d.ai || L.defaultBeh || 'hold', cover: false }), 0, idx++);
+      u.ai = d.ai || null;
+      const st = (plan.set && plan.set[d.id]) || {};
+      u.form = st.form || 'line'; u.pace = st.pace || 'walk'; u.pursue = st.pursue !== false;
+      applySettings(u);
+      const o = plan.orders && plan.orders[d.id];
+      if (o) applyOrder(S, u, normOrder(o), true);
+      else u.delay = d.delay != null ? d.delay : 1.2;
+      S.units.push(u);
     }
+    S.hq = { x: 0, y: 0 };
+    for (const u of S.units) { S.hq.x += u.x / S.units.length; S.hq.y = Math.max(S.hq.y, u.y); }
     const fb = L.foeBoost || {};
     for (const d of L.enemy) S.units.push(makeUnit(S, Object.assign({}, d, { beh: d.ai || defaultBeh(d.type), card: d.ai, mul: (d.mul || 1) * (fb.mul || 1), shootMul: (d.shootMul || d.mul || 1) * (fb.mul || 1), moraleMul: (d.moraleMul || 1) * (fb.morale || 1) }), 1, idx++));
     S.men0 = [0, 0];
@@ -169,7 +220,7 @@
     const t = pickTarget(S, u, { notFleeing: u.noPursue, bait: lure });
     if (!t) { u.goal = null; u.pursuing = false; return; }
     if (t.fleeing && !u.noPursue) {
-      u.pursuing = true;
+      u.pursuing = true; if (u.side === 1 && t.side === 0 && t.beh === 'feint') S.marks.lured = (S.marks.lured || 0) + 1;
       u.disorder = Math.min(1, u.disorder + 0.085 * DT);
       goTo(u, t.x, t.y, 1.2);
     } else {
@@ -195,12 +246,14 @@
         const ry = u.params.rallyY != null ? u.params.rallyY : clamp(u.hy - u.fwd * 340, 120, HGT - 90);
         u.rally = { x: u.params.rallyX != null ? u.params.rallyX : u.hx, y: ry };
         S.log.push({ t: S.t, side: u.side, kind: 'feint', u: u.id });
+        if (u.side === 0) S.marks.feint = (S.marks.feint || 0) + 1;
       }
     } else if (u.phase === 1) {
       goTo(u, u.rally.x, u.rally.y, 1.0);
       if (hyp(u.rally.x - u.x, u.rally.y - u.y) < 30 || S.t - u.ptime > 9) {
         u.phase = 2; u.fleeing = false; u.morale = Math.max(u.morale, u.morale0 * 0.8);
         S.log.push({ t: S.t, side: u.side, kind: 'rally', u: u.id });
+        if (u.side === 1) S.feintEnd = S.t;
       }
     } else { u.delay = 0; B.advance(S, u, 1.05); }
   };
@@ -216,7 +269,7 @@
       }
       if (trig) {
         u.phase = 1; u.hidden = false; u.delay = 0;
-        if (u.cover && !u.revealed) { u.shock = true; S.log.push({ t: S.t, side: u.side, kind: 'ambush', u: u.id }); }
+        if (u.cover && !u.revealed) { u.shock = true; S.log.push({ t: S.t, side: u.side, kind: 'ambush', u: u.id }); if (u.side === 0) S.marks.ambush = (S.marks.ambush || 0) + 1; else S.marks.ambushed = (S.marks.ambushed || 0) + 1; }
         else u.shock = false;
       }
       return;
@@ -233,6 +286,7 @@
       if (u.engaged.length && u.yielded < max) {
         const sp = 11 * DT;
         u.y -= u.fwd * sp; u.yielded += sp; u.goal = null;
+        if (u.side === 0 && u.yielded > 60) S.marks.yield = true;
       } else if (u.yielded >= max) { u.phase = 2; u.yielding = false; u.steady = true; }
       else u.goal = null;
     } else holdShoot(S, u);
@@ -278,7 +332,7 @@
       if (!anyEng && S.t < (u.params.maxWait || 30)) { u.goal = null; return; }
       const t = pickTarget(S, u, { score: (e, d) => d - (e.engaged.length ? 320 : 0) - (e.commander ? 150 : 0) });
       if (!t) { u.goal = null; return; }
-      if (!u.struck) { u.struck = true; u.shock = true; }
+      if (!u.struck) { u.struck = true; u.shock = true; if (u.side === 0) S.marks.flank = (S.marks.flank || 0) + 1; }
       approach(u, t, 1.1);
     }
   };
@@ -453,7 +507,7 @@
     if (S.t < u.delay) return holdShoot(S, u);
     const t = pickTarget(S, u, { notFleeing: u.noPursue, bait: !u.disciplined && !u.noBait, score: (e, d) => ((e.y - u.y) * u.fwd < -30 ? d + 2000 : d + Math.abs(e.x - u.x) * (u.params.lane || 0.6)) });
     if (!t || (t.y - u.y) * u.fwd < -30) { goTo(u, u.x, u.y + u.fwd * 200, 0.7); u.pursuing = false; return; }
-    if (t.fleeing && !u.noPursue) { u.pursuing = true; u.disorder = Math.min(1, u.disorder + 0.085 * DT); goTo(u, t.x, t.y, 1.15); return; }
+    if (t.fleeing && !u.noPursue) { u.pursuing = true; if (u.side === 1 && t.side === 0 && t.beh === 'feint') S.marks.lured = (S.marks.lured || 0) + 1; u.disorder = Math.min(1, u.disorder + 0.085 * DT); goTo(u, t.x, t.y, 1.15); return; }
     u.pursuing = false;
     goTo(u, t.x, t.y, u.params.spd || 1);
   };
@@ -463,7 +517,7 @@
     const t = pickTarget(S, u, { notFleeing: u.noPursue });
     if (!t) { u.goal = null; return; }
     const d = hyp(t.x - u.x, t.y - u.y);
-    if (t.fleeing && !u.noPursue) { u.pursuing = true; u.disorder = Math.min(1, u.disorder + 0.085 * DT); goTo(u, t.x, t.y, 1.2); return; }
+    if (t.fleeing && !u.noPursue) { u.pursuing = true; if (u.side === 1 && t.side === 0 && t.beh === 'feint') S.marks.lured = (S.marks.lured || 0) + 1; u.disorder = Math.min(1, u.disorder + 0.085 * DT); goTo(u, t.x, t.y, 1.2); return; }
     u.pursuing = false;
     if (t.morale < t.morale0 * 0.3 || t.disorder > 0.5 || t.state !== 'ok') { goTo(u, t.x, t.y, 1.1); return; }
     const R = u.T.range || 180;
@@ -471,8 +525,107 @@
     else if (d < R * 0.55) goTo(u, u.x - (t.x - u.x) / d * 80, u.y - (t.y - u.y) / d * 80, 0.8);
     else u.goal = null;
   };
-  B.lured = function (S, u) { B.advance(S, u); };
+  B.lured = function (S, u) {
+    // zayıf görünüp tutunan birliğe yönelir (yem)
+    if (S.t < u.delay) return holdShoot(S, u);
+    const t = pickTarget(S, u, { notFleeing: u.noPursue, score: (e, d) => d - (e.order && e.order.type === 'hold' && e.men < 10000 && !e.hidden ? 420 : 0) });
+    if (!t) { u.goal = null; return; }
+    goTo(u, t.x, t.y, 1);
+  };
+  // --- oyuncu emirleri ---
+  B.goto = function (S, u) {
+    const pts = u.path;
+    if (pts && u.pi < pts.length) {
+      if (u.engaged.length && u.state === 'ok') { u.goal = null; return; }
+      const p = pts[u.pi];
+      goTo(u, p[0], p[1], 1);
+      if (hyp(p[0] - u.x, p[1] - u.y) < 18) u.pi++;
+      return;
+    }
+    holdShoot(S, u);
+  };
+  B.attack = function (S, u) {
+    const t = S.units.find((e) => e.side !== u.side && e.id === u.order.target);
+    if (!t || t.state !== 'ok' || (t.hidden && !t.revealed)) { u.order = { type: 'charge' }; u.beh = 'charge'; return B.charge(S, u); }
+    u.target = t;
+    if (u.T.range && u.type !== 'lcav' && !u.params.melee && hyp(t.x - u.x, t.y - u.y) < u.T.range * 0.8) { u.goal = null; return; }
+    goTo(u, t.x, t.y, 1.05);
+  };
+  B.retreat = function (S, u) {
+    if (u.phase === 0) {
+      if (!u.rally) u.rally = { x: u.x, y: clamp(u.y - u.fwd * 300, 80, HGT - 80) };
+      goTo(u, u.rally.x, u.rally.y, 0.9);
+      if (hyp(u.rally.x - u.x, u.rally.y - u.y) < 25) u.phase = 1;
+    } else holdShoot(S, u);
+  };
   H.BEH = B;
+
+  // --- ayarlar ve emirler ---
+  function applySettings(u) {
+    u.noPursue = !u.pursue || u.forceNoPursue; u.disciplined = !u.pursue;
+  }
+  function holdBeh(S, u) {
+    const L = S.L;
+    if (u.type === 'arch' && L.stakes) return 'stakes';
+    if (u.type === 'art' && L.wagons) return 'wagonfort';
+    if ((u.type === 'inf' || u.type === 'hinf' || u.type === 'jan') && u.form === 'crescent') return 'yield';
+    return 'holdline';
+  }
+  /** emri birliğe hemen uygula (gecikme bittikten sonra) */
+  function applyOrder(S, u, o, initial) {
+    if (o.type === 'set') {
+      if (o.form) u.form = o.form;
+      if (o.pace) u.pace = o.pace;
+      if (o.pursue != null) u.pursue = o.pursue;
+      applySettings(u);
+      if (u.order && u.order.type === 'hold') u.beh = holdBeh(S, u);
+      return;
+    }
+    u.order = o; u.ordered = true;
+    u.phase = 0; u.ptime = S.t; u.delay = 0; u.struck = false; u.fleeing = false; u.yielding = false; u.yielded = 0;
+    u.rally = null; u.path = null; u.pi = 0; u.goal = null; u.hx = u.x; u.hy = u.y; u.shock = false; u.steady = false;
+    if (u.hidden && o.type !== 'ambush') { u.hidden = false; }
+    u.params = Object.assign({}, u.baseParams || {});
+    switch (o.type) {
+      case 'move': u.beh = 'goto'; u.path = (o.pts || []).map((p) => [clamp(p[0], 20, W - 20), clamp(p[1], 20, HGT - 20)]); break;
+      case 'attack': u.beh = 'attack'; break;
+      case 'hold': u.beh = holdBeh(S, u); u.steady = true; break;
+      case 'skirmish': u.beh = u.T.range ? 'skirmish' : 'advance'; if (!u.T.range) S.warn.push({ t: S.t, u: u.id, text: `${u.short} atıcı değil; okla taciz edemez, ileri atılacak.` }); break;
+      case 'ambush':
+        u.beh = 'ambush';
+        if (H.inCover(S.L, u.x, u.y)) { u.hidden = true; u.cover = true; u.revealed = false; }
+        else { u.hidden = false; u.cover = false; S.warn.push({ t: S.t, u: u.id, text: H.WARN_OPEN, open: true }); }
+        break;
+      default: u.beh = o.type;
+    }
+    if (u.beh === 'yield') u.steady = true;
+    if (!initial) S.log.push({ t: S.t, side: u.side, kind: 'order', u: u.id, o: o.type });
+  }
+  H.applyOrder = applyOrder;
+  /** haberci gecikmesi: komutandan uzaktaki birliğe emir geç ulaşır */
+  function msgDelay(S, u) {
+    const c = S.units.find((v) => v.side === u.side && v.commander);
+    if (c && c.state !== 'ok') return 2.5;
+    if (c === u) return 0;
+    const hx = c ? c.x : S.hq.x, hy = c ? c.y : S.hq.y;
+    const d = hyp(u.x - hx, u.y - hy);
+    return d < 220 ? 0.3 : Math.min(2, 1 + (d - 220) / 600);
+  }
+  H.msgDelay = msgDelay;
+  /** savaş sırasında emir ver (kayıt edilir, tekrar oynatmada aynı adımda uygulanır) */
+  function issue(S, uids, o, noRecord) {
+    o = normOrder(o);
+    if (!noRecord) S.cmds.push({ step: S.step, uids: uids.slice(), o: JSON.parse(JSON.stringify(o)) });
+    for (const id of uids) {
+      const u = S.units.find((v) => v.side === 0 && v.id === id);
+      if (!u || u.state !== 'ok') continue;
+      if (o.type === 'ambush' && !H.inCover(S.L, u.x, u.y)) S.warn.push({ t: S.t, u: u.id, text: H.WARN_OPEN, open: true });
+      const dl = msgDelay(S, u);
+      u.pending = u.pending || [];
+      const last = u.pending.length ? u.pending[u.pending.length - 1].at : 0;
+      u.pending.push({ o, at: Math.max(last, S.t + dl), from: S.t });
+    }
+  }
 
   // --- savaş ---
   function flankFactor(def, att) {
@@ -480,6 +633,8 @@
     const c = (ax * Math.cos(def.facing) + ay * Math.sin(def.facing)) / l;
     let f = c > 0.45 ? 1 : c > -0.35 ? 1.7 : 2.3;
     if (def.beh === 'guardflank') f = Math.min(f, 1.1);
+    if (def.form === 'crescent') f = Math.min(f, 1.25);
+    if (def.form === 'column' && f > 1) f *= 1.1;
     return f;
   }
   const KM = 0.012, KR = 0.0045, KMOR = 1.3;
@@ -502,12 +657,13 @@
     // a, e'ye ilk kez temas ediyor
     if (a.state !== 'ok') return;
     if (e.beh === 'stakes' && e.state === 'ok' && f === 1) {
-      if (isCav(a)) { a.dmgIn += a.men * 0.16; a.morIn += 34; a.disorder = Math.min(1, a.disorder + 0.5); a.chargeT = 0; a.noCharge = 1.5; S.fx.push({ k: 'stakes', x: (a.x + e.x) / 2, y: (a.y + e.y) / 2, t: S.t }); S.log.push({ t: S.t, side: e.side, kind: 'stakes', u: e.id }); return; }
+      if (isCav(a)) { a.dmgIn += a.men * 0.16; a.morIn += 34; a.disorder = Math.min(1, a.disorder + 0.5); a.chargeT = 0; a.noCharge = 1.5; S.fx.push({ k: 'stakes', x: (a.x + e.x) / 2, y: (a.y + e.y) / 2, t: S.t }); if (e.side === 0) S.marks.stakes = (S.marks.stakes || 0) + 1; S.log.push({ t: S.t, side: e.side, kind: 'stakes', u: e.id }); return; }
       a.dmgIn += a.men * 0.03; a.morIn += 6;
     }
     if (e.beh === 'wagonfort' && e.state === 'ok' && f < 2) {
+      if (a.side === 0) { S.marks.wagonHit = (S.marks.wagonHit || 0) + 1; if (a.pursuing || S.t < (S.feintEnd || 0) + 8) S.marks.wagonTrap = (S.marks.wagonTrap || 0) + 1; }
       a.dmgIn += a.men * 0.1; a.morIn += 22; a.disorder = Math.min(1, a.disorder + 0.3); a.chargeT = 0; a.noCharge = 1.5;
-      S.fx.push({ k: 'boom', x: e.x, y: e.y, t: S.t }); return;
+      S.fx.push({ k: 'boom', x: e.x, y: e.y, t: S.t }); if (e.side === 0) S.marks.wagon = (S.marks.wagon || 0) + 1; return;
     }
     if (a.moving > 1.0 && isCav(a) && !(a.noCharge > 0)) {
       a.chargeT = 2.6;
@@ -521,6 +677,7 @@
     }
     if (f >= 1.7 && !e.fleeing) e.morIn += 7 * f * (e.disciplined ? 0.7 : 1);
     if (a.thruGap && e.commander) { e.morIn += 16; a.thruGap = false; }
+    if (a.form === 'wedge' && a.side === 0 && a.moving > 0.6 && a.type !== 'arch' && a.type !== 'art' && a.type !== 'lcav') { e.morIn += e.commander ? 14 : 5; e.disorder = Math.min(1, e.disorder + 0.2); if (e.commander) S.marks.wedgeCmd = true; }
   }
 
   function terrainSpeed(S, u) {
@@ -549,11 +706,49 @@
         if (d < a.r + b.r + 6) { a.engaged.push(b); b.engaged.push(a); }
       }
     }
-    // keşif: pusuları açığa çıkar
+    // tekrar oynatma ve komutanın hamlesi (senaryo)
+    if (S.replay) for (const c of S.replay) if (c.step === S.step) issue(S, c.uids, c.o, true);
+    if (S.script && S.L.script && S.L.script.triggers) {
+      S.trig = S.trig || {};
+      for (const tr of S.L.script.triggers) {
+        if (S.trig[tr.id]) continue;
+        let ok = false; try { ok = tr.when(S, H); } catch (e) { ok = false; }
+        if (ok) { S.trig[tr.id] = S.t; issue(S, tr.uids, typeof tr.o === 'function' ? tr.o(S, H) : tr.o, true); if (tr.text) S.log.push({ t: S.t, kind: 'script', text: tr.text, side: 0 }); }
+      }
+    }
+    // ulaşan emirler
+    for (const u of U) while (u.pending && u.pending.length && S.t >= u.pending[0].at) { const o = u.pending.shift().o; if (u.state === 'ok') applyOrder(S, u, o); }
+    // keşif: pusuları açığa çıkar (hafif süvari uzağı, herkes yakını görür; düşman pusuyu yalnızca çok yakından sezer)
     for (const s of U) {
-      if (s.beh !== 'scout' || s.state !== 'ok') continue;
-      for (const e of U) if (e.side !== s.side && e.hidden && !e.revealed && hyp(e.x - s.x, e.y - s.y) < 560) {
+      if (s.state !== 'ok' || (s.hidden && !s.revealed)) continue;
+      const rr = s.side === 0 ? (s.type === 'lcav' ? 420 : s.type === 'hcav' ? 260 : 150) : (s.beh === 'scout' ? 560 : 90);
+      for (const e of U) if (e.side !== s.side && e.hidden && !e.revealed && hyp(e.x - s.x, e.y - s.y) < rr) {
         e.revealed = true; e.shock = false; S.log.push({ t: S.t, side: s.side, kind: 'reveal', u: e.id });
+        if (s.side === 0) S.marks.scouted = (S.marks.scouted || 0) + 1;
+        // düşman pusuyu fark edince bir an duraksar
+        if (s.side === 1) for (const v of U) if (v.side === 1 && v.state === 'ok' && hyp(v.x - e.x, v.y - e.y) < 350) v.hesitate = S.t + 2.5;
+      }
+    }
+    // haritadaki noktalar: su kaynağı, kuru çalılar, tepe — oyuncu birliği oraya varınca
+    const pts = S.L.points || {};
+    if (pts.hill && !S.hillEmptied && S.t > 3 && S.step % 6 === 0) {
+      let n = 0;
+      for (const e of U) if (e.side === 1 && e.state === 'ok' && hyp(e.x - pts.hill.x, e.y - pts.hill.y) < (pts.hill.r || 220)) n += e.men;
+      if (n < (pts.hill.emptyMen || 1500)) { S.hillEmptied = S.t; S.log.push({ t: S.t, side: 1, kind: 'hillEmpty' }); }
+    }
+    for (const u of U) {
+      if (u.side !== 0 || u.state !== 'ok') continue;
+      for (const k of ['water', 'fire']) {
+        const p = pts[k];
+        if (p && !S.flags[k] && hyp(p.x - u.x, p.y - u.y) < 55) {
+          S.flags[k] = { side: 0, t: S.t, x: p.zx != null ? p.zx : p.x, y: p.zy != null ? p.zy : p.y, rx: p.rx || 0, ry: p.ry || 0 };
+          S.log.push({ t: S.t, side: 0, kind: k, u: u.id }); S.marks[k] = true;
+        }
+      }
+      const hp = pts.hill;
+      if (hp && !S.flags.hill && hyp(hp.x - u.x, hp.y - u.y) < 70) {
+        if (S.hillEmptied) { S.flags.hill = { side: 0, t: S.t }; S.marks.hill = true; S.log.push({ t: S.t, side: 0, kind: 'seize', u: u.id }); }
+        else if (!u.hillWarn) { u.hillWarn = true; S.warn.push({ t: S.t, u: u.id, text: 'Tepede hâlâ düşman var; tepe ancak düşman onu boşaltınca alınabilir.' }); }
       }
     }
     // olaylar
@@ -565,6 +760,7 @@
     for (const u of U) {
       if (u.state === 'gone') continue;
       if (u.state === 'rout') { goTo(u, u.x + (u.x < W / 2 ? -0.2 : 0.2) * 100, u.side === 0 ? HGT + 300 : -300, 1.05); continue; }
+      if (u.side === 1 && u.hesitate > S.t && !u.engaged.length) { u.goal = null; continue; }
       const f = B[u.beh] || B.advance;
       f(S, u);
     }
@@ -572,6 +768,14 @@
     for (const u of U) { u.dmgIn = u.dmgIn || 0; }
     for (const a of U) {
       if (a.state === 'gone' || (a.hidden && !a.revealed)) continue;
+      if (a.side === 1 && a.state === 'ok' && a.engaged.length >= 2 && S.step % 15 === 0) {
+        let fl = 0; for (const p of a.engaged) if (p.side === 0 && flankFactor(a, p) >= 1.7) fl++;
+        if (fl >= 1) S.marks.encircle = (S.marks.encircle || 0) + 0.5;
+      }
+      if (a.side === 0 && a.state === 'ok' && a.engaged.length >= 2 && S.step % 15 === 0) {
+        let fl = 0; for (const p of a.engaged) if (p.side === 1 && flankFactor(a, p) >= 1.7) fl++;
+        if (fl >= 1) S.marks.enc0 = (S.marks.enc0 || 0) + 0.5;
+      }
       if (a.engaged.length) {
         const n = a.engaged.length;
         for (const e of a.engaged) {
@@ -580,6 +784,8 @@
           if (!a.seen.has(key)) { a.seen.add(key); onContact(S, a, e, f); }
           let m = eff(a.men) * a.T.melee * KM * a.mul / (e.T.def * e.defMul) / n;
           if (a.chargeT > 0) m *= a.T.charge;
+          if (a.form === 'wedge') m *= (a.type === 'hcav' || a.type === 'hinf') ? 1.1 : 1; else if (a.form === 'column') m *= 0.75;
+          if (e.form === 'wedge') m *= 1.12; else if (e.form === 'column') m *= 1.15;
           m *= f;
           // saldıran da düşmanına önünü dönmemişse zayıf vurur
           const fa = flankFactor(a, e);
@@ -589,6 +795,7 @@
           m *= 1 - 0.55 * a.fatigue;
           m *= 1 - 0.45 * a.disorder;
           if (e.tr.hill && !a.tr.hill) m *= 0.75;
+          { const hp = S.L.points && S.L.points.hill; if (hp && hp.fort && !S.hillEmptied && e.side === 1 && Math.hypot(e.x - hp.x, e.y - hp.y) < (hp.r || 220)) m *= hp.fort; }
           if (isCav(a) && (a.tr.forest || a.tr.marsh)) m *= 0.6;
           if (e.yielding) m *= 0.55;
           if (e.beh === 'bait') m *= 0.7;
@@ -635,8 +842,8 @@
     const wf = S.flags.water, ff = S.flags.fire;
     for (const u of U) {
       if (u.state !== 'ok') continue;
-      if (wf && wf.side !== u.side) { u.dmgIn += u.men * 0.004 * DT; u.morIn += 1.5 * DT; u.fatigue = Math.min(1, u.fatigue + 0.03 * DT); }
-      if (ff && ff.side !== u.side) { u.dmgIn += u.men * 0.003 * DT; u.morIn += 1.3 * DT; u.disorder = Math.min(1, u.disorder + 0.02 * DT); }
+      if (wf && wf.side !== u.side) { u.dmgIn += u.men * 0.005 * DT; u.morIn += 2.0 * DT; u.fatigue = Math.min(1, u.fatigue + 0.03 * DT); }
+      if (ff && ff.side !== u.side) { u.dmgIn += u.men * 0.004 * DT; u.morIn += 1.8 * DT; u.disorder = Math.min(1, u.disorder + 0.02 * DT); }
     }
     // uygula
     const routed = [];
@@ -671,7 +878,8 @@
       if (u.goal && !lockMelee) {
         const dx = u.goal.x - u.x, dy = u.goal.y - u.y, d = hyp(dx, dy);
         if (d > 1) {
-          let sp = u.T.speed * u.goal.spd * terrainSpeed(S, u) * (1 - 0.45 * u.fatigue);
+          let sp = u.T.speed * u.goal.spd * terrainSpeed(S, u) * (1 - 0.45 * u.fatigue) * formSpeed(u);
+          if (u.side === 0 && u.pace === 'run' && u.state === 'ok') { sp *= 1.35; u.fatigue = Math.min(1, u.fatigue + 0.05 * DT); }
           if (u.state === 'rout') sp = u.T.speed * 1.0 * terrainSpeed(S, u);
           const s = Math.min(d, sp * DT);
           u.x += dx / d * s; u.y += dy / d * s;
@@ -713,6 +921,8 @@
     }
     endCheck(S);
   }
+  const FS = { line: 1, column: 1.3, wedge: 1.05, crescent: 0.85 };
+  function formSpeed(u) { return u.side === 0 ? (FS[u.form] || 1) : 1; }
   function turnTo(u, a) {
     const d = angDiff(u.facing, a), mx = u.T.turn * DT;
     u.facing += clamp(d, -mx, mx);
@@ -751,11 +961,12 @@
     else if (ecmd && ecmd.state !== 'ok') res = { win: true, reason: 'cmd' };
     else if (p < thr) res = { win: false, reason: 'rout' };
     else if (pcmd && pcmd.state !== 'ok') res = { win: false, reason: 'cmd' };
-    else if (S.t >= TMAX) res = { win: false, reason: 'time' };
+    else if (S.t >= TMAX) res = (S.L.timeWin && losses(S, 0) < losses(S, 1) * S.L.timeWin) ? { win: true, reason: 'hold' } : { win: false, reason: 'time' };
     if (res && !S.endT) { S.endT = S.t; S.pendingRes = res; }
     if (S.endT && (S.t - S.endT > 2.2 || S.t >= TMAX + 2.3)) {
       const r = S.pendingRes;
       r.t = S.endT; r.loss = losses(S, 0); r.eloss = losses(S, 1);
+      r.tactic = !!(r.win && S.L.tactic && S.L.tactic(S, H)); r.script = S.script;
       S.result = r; S.ended = true;
     }
   }
@@ -767,5 +978,8 @@
     return S;
   }
 
-  H.Sim = { create, step, run, losses, strength, findGap };
+  H.U = (S, id) => S.units.find((u) => u.side === 0 && u.id === id);
+  H.E = (S, id) => S.units.find((u) => u.side === 1 && u.id === id);
+  H.arrived = (S, id) => { const u = H.U(S, id); return !!u && !(u.pending && u.pending.length) && u.beh === 'goto' && u.path && u.pi >= u.path.length; };
+  H.Sim = { create, step, run, losses, strength, findGap, issue, applyOrder };
 })(globalThis.Hamle = globalThis.Hamle || {});

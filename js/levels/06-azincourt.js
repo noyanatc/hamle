@@ -37,14 +37,15 @@
     events: [
       { id: 'oncu', text: 'Öncü saf çöktü! Geri kaçanlar arkadaki saflara çarpıyor; Fransız ordusu cesaretini yitiriyor.', test: (S) => S.units.some((u) => u.id === 'onsaf' && u.state === 'rout'), run: (S) => { for (const u of S.units) if (u.side === 1 && u.state === 'ok') { u.morale -= 35; u.disorder = Math.min(1, u.disorder + 0.4); } } }
     ],
-    cards: ['stakes', 'stakes', 'holdline', 'charge', 'flank'],
     lowLoss: 12,
+    stakes: true,
     foeBoost: { mul: 1.2, morale: 1.1 },
-    best: { place: { okcu_s: 'sol_orman', okcu_g: 'sag_orman', camoys: 'sol', york: 'sag', henry: 'merkez' }, cards: { okcu_s: 'stakes', okcu_g: 'stakes', henry: 'holdline' } },
-    solution: function (plan, L) {
-      if (H.cardOf(plan, 'okcu_s') !== 'stakes' || H.cardOf(plan, 'okcu_g') !== 'stakes') return false;
-      return ['henry', 'camoys', 'york'].some((id) => H.cardOf(plan, id) === 'holdline') && !['henry', 'camoys', 'york'].some((id) => H.cardOf(plan, id) === 'charge');
+    script: {
+      pos: { okcu_s: { x: 330, y: 1060 }, okcu_g: { x: 670, y: 1060 }, camoys: { x: 420, y: 1110 }, york: { x: 580, y: 1110 }, henry: { x: 500, y: 1120 } },
+      orders: { okcu_s: 'hold', okcu_g: 'hold', henry: 'hold' }
     },
+    tactic: (S) => (S.marks.stakes || 0) >= 1,
+    tacticText: 'Okçular kazık çakıp hattı tuttu; Fransız atlıları kazıklara saplandı, piyadesi çamurda yoruldu.',
     hints: [
       'Sayıca çok azsın; çamura ilk giren taraf yorulur. Kim kime gelmeli?',
       'Fransız atlıları okçularına saldıracak. Okçuların önüne bir engel koyabilir misin? Zırhlı askerlerin de yerinden kıpırdamasın.'

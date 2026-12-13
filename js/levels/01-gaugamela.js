@@ -36,15 +36,20 @@
       { id: 'mazaios', type: 'hcav', name: 'Mazaios süvarisi', short: 'Mazaios', men: 7000, x: 130, y: 470, ai: 'advance', delay: 6 },
       { id: 'araba', type: 'lcav', name: 'Tırpanlı savaş arabaları', short: 'Arabalar', men: 1500, x: 510, y: 600, ai: 'charge', moraleMul: 0.55 }
     ],
-    cards: ['oblique', 'wedge', 'flank', 'charge'],
     lowLoss: 12,
     foeBoost: { mul: 1.3, morale: 1.15 },
-    best: { place: { hetairoi: 'sag_merkez', prodromoi: 'sag_kanat', agrian: 'sol_merkez', falanks: 'merkez', tesalya: 'sol_kanat', yunan: 'ikinci' }, cards: { hetairoi: 'wedge', prodromoi: 'oblique' } },
-    solution: function (plan, L) {
-      if (H.cardOf(plan, 'hetairoi') !== 'wedge') return false;
-      // eğik ilerleyen birlik sağ tarafta olmalı
-      return L.player.some((u) => H.cardOf(plan, u.id) === 'oblique' && L.slots.find((s) => s.id === H.slotOf(plan, L, u.id)).x > 600);
+    script: {
+      pos: { hetairoi: { x: 665, y: 1010 }, prodromoi: { x: 810, y: 1000 }, agrian: { x: 350, y: 1010 }, falanks: { x: 510, y: 1015 }, tesalya: { x: 190, y: 1000 }, yunan: { x: 510, y: 1200 } },
+      set: { hetairoi: { form: 'wedge' } },
+      orders: { prodromoi: { type: 'move', pts: [[940, 850]] } },
+      triggers: [
+        { id: 'gap', when: (S, H) => !!H.Sim.findGap(S, H.U(S, 'hetairoi')), uids: ['hetairoi'], o: (S, H) => { const g = H.Sim.findGap(S, H.U(S, 'hetairoi')); return { type: 'move', pts: [[g.x, g.y], [g.x, g.y - 190]] }; }, text: 'Pers hattında boşluk açıldı: Yoldaş Süvarileri kama düzeninde içeri dalıyor.' },
+        { id: 'dareios', when: (S, H) => S.trig.gap && H.arrived(S, 'hetairoi'), uids: ['hetairoi'], o: { type: 'attack', target: 'dareios' } },
+        { id: 'sag', when: (S) => S.t > 17, uids: ['prodromoi'], o: 'charge' }
+      ]
     },
+    tactic: (S) => !!S.marks.wedgeCmd && S.pendingRes && S.pendingRes.reason === 'cmd',
+    tacticText: 'Kama düzenindeki süvari Pers hattındaki boşluktan geçip Dareios\'u kaçırdı.',
     hints: [
       'Pers hattı seninkinden çok daha uzun; önden çarpışmak onların işine yarar. Onları yerinden oynatabilir misin?',
       'En sağdaki birliğin yana kayarsa karşısındaki Pers süvarisi peşinden gelir. O zaman Pers hattında ne açılır ve en güçlü süvarin bunu bekliyor mu?'

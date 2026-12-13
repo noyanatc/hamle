@@ -6,17 +6,17 @@
     intro: 'Müttefikler Pratzen tepesini tutuyor ve sayıca üstün. Onları o tepeden indirmek için zorla saldırmak yerine kendileri inmek isteyecekleri bir neden verebilir misin?',
     forces: { you: '≈ 65.000 – 75.000', foe: '≈ 85.000 – 90.000', ratio: 0.45 },
     terrain: [
-      { kind: 'hill', x: 520, y: 470, rx: 270, ry: 160 },
+      { kind: 'hill', x: 520, y: 470, rx: 270, ry: 160, h: 85, plateau: true },
       { kind: 'label', x: 520, y: 350, text: 'Pratzen Tepesi', small: true },
       { kind: 'river', pts: [[0, 830], [250, 860], [520, 830], [760, 880], [1000, 850]], w: 16, decor: true },
       { kind: 'label', x: 160, y: 820, text: 'Goldbach deresi', small: true },
       { kind: 'lake', x: 900, y: 330, rx: 120, ry: 70 },
       { kind: 'label', x: 900, y: 420, text: 'Satschan gölleri', small: true },
-      { kind: 'hill', x: 120, y: 1020, rx: 110, ry: 80 },
+      { kind: 'hill', x: 120, y: 1020, rx: 110, ry: 80, h: 45, peak: true },
       { kind: 'label', x: 120, y: 1120, text: 'Santon', small: true },
       { kind: 'fog', x: 520, y: 960, rx: 420, ry: 150 }
     ],
-    points: { hill: { x: 520, y: 470, r: 250, emptyMen: 6000 } },
+    points: { hill: { x: 520, y: 470, r: 250, emptyMen: 6000, fort: 0.55 } },
     slots: [
       { id: 'sol', x: 150, y: 1010, label: 'Santon tepesi (sol)' },
       { id: 'sol_merkez', x: 330, y: 1070, label: 'Sol merkez' },
@@ -28,7 +28,7 @@
       { id: 'lannes', type: 'inf', name: 'Lannes kolordusu', short: 'Lannes', men: 13000, mul: 1.2, slot: 'yedek' },
       { id: 'murat', type: 'hcav', name: 'Murat\'nın süvarisi', short: 'Murat', men: 7000, mul: 1.3, slot: 'sol_merkez' },
       { id: 'soult', type: 'inf', name: 'Soult kolordusu', short: 'Soult', men: 23000, mul: 1.3, moraleMul: 1.2, slot: 'sag' },
-      { id: 'davout', type: 'inf', name: 'Davout kolordusu (yorgun, az)', short: 'Davout', men: 7000, mul: 1.4, moraleMul: 1.7, slot: 'vadi' },
+      { id: 'davout', type: 'inf', name: 'Davout kolordusu (yorgun, az)', short: 'Davout', men: 7000, mul: 1.4, defMul: 1.6, moraleMul: 2.2, slot: 'vadi' },
       { id: 'muhafiz', type: 'hinf', name: 'İmparatorluk Muhafızları', short: 'Muhafızlar', men: 5500, mul: 1.5, moraleMul: 1.5, slot: 'sol', commander: true }
     ],
     enemy: [
@@ -45,14 +45,20 @@
         run: (S) => { for (const u of S.units) if (u.side === 1 && u.state === 'ok') u.morale -= 26; }
       }
     ],
-    cards: ['bait', 'seize', 'holdline', 'charge', 'flank'],
     lowLoss: 25,
-    foeBoost: { mul: 1.25, morale: 1.15 },
-    best: { place: { davout: 'sag', soult: 'vadi', lannes: 'sol_merkez', murat: 'sol', muhafiz: 'yedek' }, cards: { davout: 'bait', soult: 'seize', lannes: 'holdline' } },
-    solution: function (plan, L) {
-      const cards = L.player.map((u) => H.cardOf(plan, u.id));
-      return cards.includes('bait') && cards.includes('seize');
+    foeBoost: { mul: 1.0, morale: 1.0 },
+    script: {
+      pos: { davout: { x: 840, y: 990 }, soult: { x: 540, y: 900 }, lannes: { x: 250, y: 1050 }, murat: { x: 150, y: 1010 }, muhafiz: { x: 500, y: 1280 } },
+      set: { soult: { pace: 'run', form: 'wedge' } },
+      orders: { davout: 'hold', soult: 'ambush', lannes: 'hold', murat: 'hold' },
+      triggers: [
+        { id: 'pratzen', when: (S) => !!S.hillEmptied, uids: ['soult'], o: (S) => ({ type: 'move', pts: [[S.L.points.hill.x, S.L.points.hill.y]] }), text: 'Pratzen boşaldı: Soult sisin içinden tepeye tırmanıyor.' },
+        { id: 'genel', when: (S) => S.flags.hill && S.t - S.flags.hill.t > 2, uids: ['lannes', 'murat', 'muhafiz', 'davout'], o: 'charge', text: 'Pratzen düştü: bütün ordu ileri!' },
+        { id: 'muhafiz', when: (S) => S.flags.hill && S.t - S.flags.hill.t > 3, uids: ['soult'], o: { type: 'attack', target: 'rusmuhafiz' } }
+      ]
     },
+    tactic: (S) => !!S.marks.hill,
+    tacticText: 'Müttefikler zayıf sağ kanada yüklenip Pratzen\'i boşalttı; Soult tepeyi alıp orduyu ikiye böldü.',
     hints: [
       'Pratzen\'e doğrudan saldırmak, tepedeki kalabalık orduya karşı yokuş yukarı savaşmak demek. Tepeyi kendileri boşaltsa?',
       'Sağ kanadın zayıf görünürse Müttefikler oraya akar. O zaman tepe kimde kalır, ve sisin içinde kim bekliyor olmalı?'

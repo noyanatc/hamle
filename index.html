@@ -18,13 +18,15 @@
 <body>
 <div id="app">
   <header id="top" hidden></header>
-  <main id="stage" hidden><canvas id="cv"></canvas><div id="toasts" aria-live="polite"></div></main>
+  <main id="stage" hidden><canvas id="cv"></canvas><div id="labels"></div><div id="boxsel" hidden></div><div id="fab" hidden></div><div id="paused" hidden>DURAKLATILDI · emir verebilirsin</div><div id="tut" hidden></div><div id="toasts" aria-live="polite"></div></main>
   <footer id="bottom" hidden></footer>
   <div id="page" hidden></div>
   <div id="modal" hidden></div>
 </div>
+<script src="vendor/three.min.js"></script>
 <script src="js/sim.js"></script>
 <script src="js/levels/_common.js"></script>
+<script src="js/levels/00-egitim.js"></script>
 <script src="js/levels/01-gaugamela.js"></script>
 <script src="js/levels/02-cannae.js"></script>
 <script src="js/levels/03-malazgirt.js"></script>
@@ -33,13 +35,15 @@
 <script src="js/levels/06-azincourt.js"></script>
 <script src="js/levels/07-mohac.js"></script>
 <script src="js/levels/08-austerlitz.js"></script>
-<script src="js/render.js"></script>
+<script src="js/r3d.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/ui.js"></script>
 <script>
   Hamle.UI.start();
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
-    window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+    var hadCtrl = !!navigator.serviceWorker.controller, reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', function () { if (hadCtrl && !reloaded) { reloaded = true; location.reload(); } });
+    window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').then(function (r) { r.update && r.update(); }).catch(function () {}); });
   }
 </script>
 </body>

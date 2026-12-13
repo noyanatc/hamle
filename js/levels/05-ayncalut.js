@@ -1,8 +1,8 @@
 /* Bölüm 5 — Ayn Calut, 1260 */
 (function (H) {
   const terrain = [
-    { kind: 'hill', x: 70, y: 1000, rx: 170, ry: 330 },
-    { kind: 'hill', x: 940, y: 1040, rx: 150, ry: 300 },
+    { kind: 'hill', x: 70, y: 1000, rx: 170, ry: 330, h: 95 },
+    { kind: 'hill', x: 940, y: 1040, rx: 150, ry: 300, h: 85 },
     { kind: 'label', x: 120, y: 640, text: 'Gilboa yamaçları', small: true },
     { kind: 'label', x: 900, y: 700, text: 'Doğu tepeleri', small: true },
     { kind: 'spring', x: 230, y: 1210, label: 'Calut Pınarı' },
@@ -41,16 +41,14 @@
         run: (S) => { for (const u of S.units) if (u.side === 0 && u.state === 'ok') u.morale = Math.min(u.morale0, u.morale + 25); }
       }
     ],
-    cards: ['feint', 'ambush', 'ambush', 'flank', 'charge'],
-    lowLoss: 18,
-    foeBoost: { mul: 1.8, morale: 1.3 },
-    best: { place: { baybars: 'ileri', kutuz: 'arka', solk: 'sol_tepe', sagk: 'sag_tepe', bedevi: 'merkez' }, cards: { baybars: 'feint', solk: 'ambush', sagk: 'ambush' } },
-    solution: function (plan, L) {
-      // sahte kaçış + gizli noktalarda en az bir pusu, toplam iki pusu
-      const cards = L.player.map((u) => H.cardOf(plan, u.id));
-      if (!cards.includes('feint') || cards.filter((c) => c === 'ambush').length < 2) return false;
-      return L.player.some((u) => H.cardOf(plan, u.id) === 'ambush' && L.slots.find((s) => s.id === H.slotOf(plan, L, u.id)).cover);
+    lowLoss: 20,
+    foeBoost: { mul: 2.0, morale: 1.4 },
+    script: {
+      pos: { baybars: { x: 500, y: 880 }, kutuz: { x: 500, y: 1340 }, solk: { x: 120, y: 1010 }, sagk: { x: 890, y: 1030 }, bedevi: { x: 500, y: 1150 } },
+      orders: { baybars: 'feint', solk: 'ambush', sagk: 'ambush' }
     },
+    tactic: (S) => !!S.marks.feint && !!S.marks.lured && (S.marks.ambush || 0) >= 1,
+    tacticText: 'Baybars kaçar gibi çekildi, Moğollar vadiye daldı ve tepelerdeki Memlükler kapandı.',
     hints: [
       'Moğollar kaçan düşmanı asla bırakmaz. Bu, onların en büyük gücü mü, yoksa zaafı mı?',
       'Vadinin ağzındaki hızlı bir birlik kaçar gibi yaparsa Moğollar vadiye dalar. Vadinin iki yanındaki tepelerde kim saklanmalı?'
@@ -93,12 +91,16 @@
       { id: 'sagk', type: 'hcav', name: 'Memlük kanadı (tepe)', short: 'Memlük', men: 4000, mul: 1.5, x: 890, y: 470, ai: 'ambush', cover: true },
       { id: 'bedevi', type: 'lcav', name: 'Bedevi atlıları', short: 'Bedeviler', men: 3000, x: 500, y: 350, ai: 'hold' }
     ],
-    cards: ['discipline', 'discipline', 'scout', 'flank', 'charge'],
     lowLoss: 25,
-    foeBoost: { mul: 0.8, morale: 0.9 },
-    best: { place: { kitbuka: 'sag', msol: 'arka', msag: 'merkez', yardimci: 'sol' }, cards: { msol: 'discipline', kitbuka: 'discipline', msag: 'scout', yardimci: 'flank' } },
-    solution: function (plan, L) { return L.player.some((u) => H.cardOf(plan, u.id) === 'scout') && H.cardOf(plan, 'kitbuka') === 'discipline'; },
-    solutionLabel: 'Tuzağı sez',
+    foeBoost: { mul: 0.5, morale: 0.7 },
+    script: {
+      pos: { kitbuka: { x: 700, y: 1080 }, msol: { x: 500, y: 1280 }, msag: { x: 500, y: 1120 }, yardimci: { x: 300, y: 1080 } },
+      set: { msol: { pursue: false }, kitbuka: { pursue: false } },
+      orders: { msag: { type: 'move', pts: [[780, 900]] }, msol: { type: 'move', pts: [[230, 920]] }, kitbuka: 'hold', yardimci: 'hold' },
+      triggers: [{ id: 'hucum', when: (S) => S.t > 12, uids: ['kitbuka', 'msag', 'msol', 'yardimci'], o: 'charge', text: 'Öncüler tepeleri gözetliyor; Moğollar pusuyu bilerek, dağılmadan hücumda.' }]
+    },
+    tactic: (S) => !S.marks.ambushed && (S.marks.scouted || 0) >= 1,
+    tacticLabel: 'Tuzağı sez',
     hints: [
       'Kaçan Baybars bir yem. Peşine düşmeden önce tepelere bakan oldu mu?',
       'Kitbuka disiplinli kalırsa kaçanı kovalamaz; öncü atlılar tepelerdeki pusuyu ortaya çıkarabilir.'
