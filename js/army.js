@@ -14,13 +14,20 @@
     inf: { s: INF_S, lat: 4.4, dep: 4.6, walk: 3.4, run: 9.0, cav: false },
     cav: { s: CAV_S, lat: 5.6, dep: 12.5, walk: 3.6, run: 15.0, cav: true }
   };
+  // bölümün model takımı: taraf → { cmd, lcav, hcav, cbn, inf, ban }
+  const MS0 = {
+    0: { cmd: 'sel_cmd', lcav: 'sel_cav', hcav: 'sel_gul', cbn: 'sel_cbn', inf: 'sel_cav', ban: 'sel_cbn' },
+    1: { cmd: 'byz_cmd', lcav: 'byz_cav', hcav: 'byz_cav', cbn: 'byz_cbn', inf: 'byz_inf', ban: 'byz_ban' }
+  };
+  A.MS = MS0;
+  A.setModels = (ms) => { A.MS = ms || MS0; };
+  A.caps = (ms, mul) => { const c = {}; const m = ms || MS0; for (const sd of [0, 1]) for (const k in m[sd]) { const n = m[sd][k]; const v = /cmd|cbn|ban/.test(k) ? 12 : 380; c[n] = Math.max(c[n] || 0, Math.round(v * (mul || 1))); } return c; };
   function modelFor(u, banner) {
-    const byz = u.side === 1 ? true : false; // oyuncu Selçuklu (side 0), düşman Bizans (side 1)
+    const m = A.MS[u.side];
     const cav = u.type === 'hcav' || u.type === 'lcav';
-    if (u.commander && banner) return byz ? 'byz_cmd' : 'sel_cmd';
-    if (byz) return cav ? (banner ? 'byz_cbn' : 'byz_cav') : (banner ? 'byz_ban' : 'byz_inf');
-    if (u.type === 'hcav') return banner ? 'sel_cbn' : 'sel_gul';
-    return banner ? 'sel_cbn' : 'sel_cav';
+    if (u.commander && banner) return m.cmd;
+    if (cav) return banner ? m.cbn : (u.type === 'hcav' ? m.hcav : m.lcav);
+    return banner ? m.ban : m.inf;
   }
 
   /** savaşın birlikleri için figürleri kur */
@@ -223,7 +230,7 @@
     A.msgs.push({ from: fromU, to: toU, t: 0, dur, x: fromU.wx, z: fromU.wz, h: 0 });
   };
   function drawMessengers(dt, now, cx, cy, cz) {
-    const B = V.models.sel_cav; if (!B) return;
+    const B = V.models[A.MS[0].lcav]; if (!B) return;
     for (let i = A.msgs.length - 1; i >= 0; i--) {
       const m = A.msgs[i]; m.t += dt;
       const k = Math.min(1, m.t / m.dur);

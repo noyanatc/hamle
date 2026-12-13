@@ -60,9 +60,8 @@
     const cam = W.camera = new T.PerspectiveCamera(40, 1, 2, 14000);
     W.time = { value: 0 };
 
-    // ışık: Ağustos ikindisi, güneş batı-güneybatıdan alçakta
     W.sunDir = new T.Vector3(-0.78, 0.42, 0.46).normalize();
-    const hemi = new T.HemisphereLight('#bcd3ef', '#8a6a42', 1.15); S.add(hemi);
+    const hemi = W.hemi = new T.HemisphereLight('#bcd3ef', '#8a6a42', 1.15); S.add(hemi);
     const sun = W.sun = new T.DirectionalLight('#ffd7a1', 3.1);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
@@ -70,19 +69,45 @@
     const sc = sun.shadow.camera; sc.left = -320; sc.right = 320; sc.top = 320; sc.bottom = -320; sc.near = 10; sc.far = 3000;
     S.add(sun); S.add(sun.target);
 
-    // tepeler: bölümün tepe tanımlarından
+    W.setLevel(L);
+    W.resize();
+    return W;
+  };
+
+  // bölüm görünümü: ışık, ton, ek tepeler, simge yapı. Varsayılan Malazgirt (Ağustos ikindisi).
+  const LOOK0 = {
+    sun: [-0.78, 0.42, 0.46], sunCol: '#ffd7a1', sunI: 3.1, hemiSky: '#bcd3ef', hemiGround: '#8a6a42', hemiI: 1.15, horizon: '#d9c6a3', exposure: 1.05,
+    tones: { g1: [0.74, 0.58, 0.33], g2: [0.63, 0.55, 0.31], d: [0.62, 0.46, 0.30], r: [0.56, 0.50, 0.44] },
+    extraHills: [{ x: 120, z: -1230, rx: 210, rz: 150, h: 34 }, { x: -260, z: -980, rx: 260, rz: 120, h: 14 }, { x: 200, z: -560, rx: 120, rz: 110, h: 9 }, { x: -300, z: 640, rx: 150, rz: 140, h: 12 }, { x: 330, z: 560, rx: 110, rz: 200, h: 16 }],
+    landmark: 'fort', peak: { x: 4300, z: 3600, r: 3200, h: 2300, snow: true }, grassHue: 0.11, trees: 0
+  };
+  W.LOOK0 = LOOK0;
+  function disposeTree(o) { o.traverse((m) => { if (m.geometry) m.geometry.dispose(); if (m.material) (Array.isArray(m.material) ? m.material : [m.material]).forEach((x) => x.dispose()); }); }
+  W.setLevel = function (L) {
+    if (W.level === L) return;
+    W.level = L;
+    const S = W.scene;
+    if (W.lvl) { S.remove(W.lvl); disposeTree(W.lvl); }
+    const G = W.lvl = new T.Group(); S.add(G);
+    const lk = W.look = Object.assign({}, LOOK0, L.look || {});
+    lk.tones = Object.assign({}, LOOK0.tones, (L.look && L.look.tones) || {});
+    seed = 7;
+    W.sunDir.set(lk.sun[0], lk.sun[1], lk.sun[2]).normalize();
+    W.sun.color.set(lk.sunCol); W.sun.intensity = lk.sunI;
+    W.hemi.color.set(lk.hemiSky); W.hemi.groundColor.set(lk.hemiGround); W.hemi.intensity = lk.hemiI;
+    W.horizon.set(lk.horizon); S.fog.color.copy(W.horizon); S.background = W.horizon;
+    W.renderer.toneMappingExposure = lk.exposure;
     HILLS = [];
     for (const t of L.terrain) if (t.kind === 'hill') {
       const p = W.toWorld(t.x, t.y);
       HILLS.push({ x: p.x, z: p.z, rx: t.rx * 1.05 * XS, rz: t.ry * 1.05, h: t.decor ? 18 : (t.h || 60) * 0.5 });
     }
-    // ek tepeler (görsel çeşitlilik) ve kale tepesi
-    HILLS.push({ x: 120, z: -1230, rx: 210, rz: 150, h: 34 }, { x: -260, z: -980, rx: 260, rz: 120, h: 14 }, { x: 200, z: -560, rx: 120, rz: 110, h: 9 }, { x: -300, z: 640, rx: 150, rz: 140, h: 12 }, { x: 330, z: 560, rx: 110, rz: 200, h: 16 });
-
-    buildSky(S); buildTerrain(S, L); buildMountains(S); buildFortress(S); buildGrass(S); buildRocks(S);
-    W.markers = new T.Group(); S.add(W.markers);
-    W.resize();
-    return W;
+    // ek tepeler (görsel çeşitlilik)
+    for (const k of lk.extraHills) HILLS.push(Object.assign({}, k));
+    W.fort = null;
+    buildSky(G); buildTerrain(G, L); buildMountains(G); if (lk.landmark === 'fort') buildFortress(G); if (lk.landmark === 'spring') buildSpring(G, L); buildGrass(G); buildRocks(G); if (lk.trees) buildTrees(G, lk.trees);
+    if (!W.markers) { W.markers = new T.Group(); S.add(W.markers); }
+    W.dirty = true;
   };
 
   W.resize = function () {
@@ -130,21 +155,21 @@
     const p = g.attributes.position;
     for (let i = 0; i < p.count; i++) p.setY(i, heightAt(p.getX(i), p.getZ(i)));
     g.computeVertexNormals();
-    const tex = {
+    const tex = W._tex || (W._tex = {
       grass: loadTex('assets/t/withered_grass.jpg'), grass2: loadTex('assets/t/sparse_grass.jpg'),
       dirt: loadTex('assets/t/dry_ground_01.jpg'), rock: loadTex('assets/t/rocky_terrain_02.jpg')
-    };
+    });
     const covers = [];
     for (const c of H.coverZones(L)) { const w = W.toWorld(c.x, c.y); covers.push(new T.Vector4(w.x, w.z, c.rx * XS, c.ry)); }
     while (covers.length < 4) covers.push(new T.Vector4(0, 0, 0, 0));
-    W.coverU = { value: 0.0 };
+    W.coverU = W.coverU || { value: 0.0 };
     const m = new T.MeshLambertMaterial({ color: '#ffffff' });
     m.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, { tG: { value: tex.grass }, tG2: { value: tex.grass2 }, tD: { value: tex.dirt }, tR: { value: tex.rock }, uCov: { value: covers }, uCovOn: W.coverU, uTime: W.time });
+      Object.assign(sh.uniforms, { tG: { value: tex.grass }, tG2: { value: tex.grass2 }, tD: { value: tex.dirt }, tR: { value: tex.rock }, uCov: { value: covers }, uCovOn: W.coverU, uTime: W.time, uT1: { value: new T.Vector3(...W.look.tones.g1) }, uT2: { value: new T.Vector3(...W.look.tones.g2) }, uT3: { value: new T.Vector3(...W.look.tones.d) }, uT4: { value: new T.Vector3(...W.look.tones.r) } });
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP; varying vec3 vWN;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP = (modelMatrix * vec4(transformed,1.0)).xyz; vWN = normal;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-        varying vec3 vWP; varying vec3 vWN; uniform sampler2D tG, tG2, tD, tR; uniform vec4 uCov[4]; uniform float uCovOn; uniform float uTime;
+        varying vec3 vWP; varying vec3 vWN; uniform sampler2D tG, tG2, tD, tR; uniform vec4 uCov[4]; uniform float uCovOn; uniform float uTime; uniform vec3 uT1, uT2, uT3, uT4;
         // her doku kendi ortalamasına bölünür: katmanlar parlaklığı değil yalnız deseni değiştirir (lekesiz zemin)
         vec3 tri(sampler2D t, vec2 p, vec3 tone){ vec3 avg = max(textureLod(t, vec2(0.5), 12.0).rgb, vec3(0.05)); vec3 c = mix(texture2D(t, p).rgb, texture2D(t, p * 0.23 + 0.37).rgb, 0.4); float l = dot(c / avg, vec3(0.33, 0.42, 0.25)); return tone * mix(1.0, l, 0.9); }
         float hs(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
@@ -153,7 +178,7 @@
           vec2 uv = vWP.xz / 26.0;
           float slope = 1.0 - normalize(vWN).y;
           float n1 = vn(vWP.xz / 140.0) * 0.6 + vn(vWP.xz / 47.0) * 0.4;
-          vec3 g1 = tri(tG, uv, vec3(0.74, 0.58, 0.33)), g2 = tri(tG2, uv * 0.8, vec3(0.63, 0.55, 0.31)), d = tri(tD, uv * 0.7, vec3(0.62, 0.46, 0.30)), r = tri(tR, uv * 0.6, vec3(0.56, 0.50, 0.44));
+          vec3 g1 = tri(tG, uv, uT1), g2 = tri(tG2, uv * 0.8, uT2), d = tri(tD, uv * 0.7, uT3), r = tri(tR, uv * 0.6, uT4);
           vec3 c = mix(g1, g2, smoothstep(0.35, 0.75, n1));
           c = mix(c, d, smoothstep(0.55, 0.8, vn(vWP.xz / 90.0 + 13.1)) * 0.7);
           c = mix(c, r, smoothstep(0.10, 0.30, slope + (n1 - 0.5) * 0.12));
@@ -181,12 +206,13 @@
       h += (Math.sin(a * 7 + 1.1) * 0.5 + 0.5) * 380 + (Math.sin(a * 19 + 2.3) * 0.5 + 0.5) * 220 + Math.abs(Math.sin(a * 43 + r * 0.001)) * 150;
       h *= smooth(t) * (r > 7500 ? 1 - (r - 7500) / 1500 : 1);
       // Süphan Dağı (güneydoğu): büyük, karlı volkan konisi
-      const sx = 4300, sz = 3600, sd = Math.hypot(x - sx, z - sz);
-      if (sd < 3200) h += Math.pow(1 - sd / 3200, 1.7) * 2300;
+      const pk = W.look.peak;
+      if (pk) { const sd = Math.hypot(x - pk.x, z - pk.z); if (sd < pk.r) h += Math.pow(1 - sd / pk.r, pk.pow || 1.7) * pk.h; }
+      h *= W.look.mountH || 1;
       // kuzeydeki sıradağlar daha yüksek
       if (z < -2000) h *= 1.25;
       p.setY(i, h);
-      const snow = smoothstep01(h, 1150, 1500), rock = clamp(h / 900, 0, 1);
+      const snow = W.look.peak && W.look.peak.snow ? smoothstep01(h, 1150, 1500) : 0, rock = clamp(h / 900, 0, 1) * (W.look.mountRock == null ? 1 : W.look.mountRock);
       col[i * 3] = lerp(lerp(0.62, 0.48, rock), 0.95, snow); col[i * 3 + 1] = lerp(lerp(0.53, 0.43, rock), 0.96, snow); col[i * 3 + 2] = lerp(lerp(0.38, 0.40, rock), 1.0, snow);
     }
     g.setAttribute('color', new T.BufferAttribute(col, 3));
@@ -227,6 +253,45 @@
     }
     grp.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; } });
     S.add(grp); W.fort = { x: cx, z: cz, y: by };
+  }
+
+  // ---------- pınar (Ayn Calut): küçük göl, sazlar ----------
+  function buildSpring(S, L) {
+    const sp = L.terrain.find((t) => t.kind === 'spring'); if (!sp) return;
+    const p = W.toWorld(sp.x, sp.y), y = heightAt(p.x, p.z);
+    const wg = new T.CircleGeometry(1, 40); wg.rotateX(-Math.PI / 2);
+    const water = new T.Mesh(wg, new T.MeshLambertMaterial({ color: '#4f7f8f', emissive: '#16323b', transparent: true, opacity: 0.92 }));
+    water.scale.set(46, 1, 30); water.position.set(p.x, y + 1.1, p.z); S.add(water);
+    const rim = new T.Mesh(new T.RingGeometry(1, 1.18, 40).rotateX(-Math.PI / 2), new T.MeshLambertMaterial({ color: '#7a6a48' }));
+    rim.scale.set(46, 1, 30); rim.position.set(p.x, y + 1.0, p.z); S.add(rim);
+    const reed = new T.ConeGeometry(0.5, 7, 4); reed.translate(0, 3.5, 0);
+    const N = 160, m = new T.InstancedMesh(reed, new T.MeshLambertMaterial({ color: '#6f7d3a' }), N);
+    const mt = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), v = new T.Vector3(), s = new T.Vector3();
+    for (let i = 0; i < N; i++) { const a = rnd() * 6.28, r = 1.05 + rnd() * 0.25, x = p.x + Math.cos(a) * 46 * r, z = p.z + Math.sin(a) * 30 * r; const k = 0.6 + rnd() * 0.8; mt.compose(v.set(x, heightAt(x, z), z), q.setFromEuler(e.set((rnd() - 0.5) * 0.4, 0, (rnd() - 0.5) * 0.4)), s.set(k, k, k)); m.setMatrixAt(i, mt); }
+    S.add(m);
+    W.spring = { x: p.x, z: p.z, y };
+  }
+  // ---------- zeytin ve meşe ağaçları (yamaçlarda) ----------
+  function buildTrees(S, N) {
+    const trunk = new T.CylinderGeometry(0.7, 1.0, 6, 5); trunk.translate(0, 3, 0);
+    const crown = new T.IcosahedronGeometry(4.6, 0); crown.scale(1, 0.75, 1); crown.translate(0, 8, 0);
+    const mt = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), v = new T.Vector3(), s = new T.Vector3(), col = new T.Color();
+    const mT = new T.InstancedMesh(trunk, new T.MeshLambertMaterial({ color: '#5a4630' }), N);
+    const mC = new T.InstancedMesh(crown, new T.MeshLambertMaterial({ color: '#ffffff', flatShading: true }), N);
+    let k = 0;
+    for (let i = 0; i < N * 6 && k < N; i++) {
+      const x = (rnd() - 0.5) * 2400, z = -1600 + rnd() * 2600;
+      if (Math.abs(x) < 150 && z > -500) continue; // vadinin ortası açık kalsın
+      const h = heightAt(x, z);
+      if (h < 8 && rnd() < 0.85) continue; // ağaçlar çoğunlukla yamaçta
+      const sz = 0.8 + rnd() * 0.7;
+      mt.compose(v.set(x, h - 0.3, z), q.setFromEuler(e.set(0, rnd() * 6.28, 0)), s.set(sz, sz, sz));
+      mT.setMatrixAt(k, mt); mC.setMatrixAt(k, mt);
+      col.setHSL(0.2 + rnd() * 0.06, 0.28 + rnd() * 0.12, 0.3 + rnd() * 0.08); mC.setColorAt(k, col);
+      k++;
+    }
+    mT.count = mC.count = k; mT.castShadow = mC.castShadow = true; mC.receiveShadow = true;
+    S.add(mT); S.add(mC);
   }
 
   // ---------- kuru ot öbekleri ----------
@@ -273,7 +338,7 @@
       const sz = 0.6 + rnd() * 0.9;
       mt.compose(v.set(x, h - 0.2, z), q.setFromEuler(e.set(0, rnd() * 3.14, 0)), s.set(sz, sz * (0.7 + rnd() * 0.6), sz));
       mesh.setMatrixAt(k, mt);
-      col.setHSL(0.11 + rnd() * 0.04, 0.4 + rnd() * 0.2, 0.68 + rnd() * 0.16); mesh.setColorAt(k, col);
+      col.setHSL(W.look.grassHue + rnd() * 0.04, 0.4 + rnd() * 0.2, 0.68 + rnd() * 0.16); mesh.setColorAt(k, col);
       k++;
     }
     mesh.count = k; mesh.receiveShadow = false;

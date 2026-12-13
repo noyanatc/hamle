@@ -148,7 +148,7 @@
     const all = L.player.concat(L.enemy);
     S.maxMen = Math.max.apply(null, all.map((d) => d.men));
     S.script = !!plan.script;
-    if (S.script && L.script) plan = Object.assign({}, L.script, { script: true });
+    if (S.script && L.script) plan = Object.assign({}, L.script, { script: true, diff: plan.diff });
     S.plan = plan;
     S.replay = plan.replay || null;
     let idx = 0;
@@ -159,7 +159,7 @@
       const st = (plan.set && plan.set[d.id]) || {};
       u.form = st.form || 'line'; u.pace = st.pace || 'walk'; u.pursue = st.pursue !== false;
       applySettings(u);
-      const o = plan.orders && plan.orders[d.id];
+      const o = (plan.orders && plan.orders[d.id]) || (!S.script && !plan.noDefault && L.defaultOrders && L.defaultOrders[d.id]);
       if (o) applyOrder(S, u, normOrder(o), true);
       else u.delay = d.delay != null ? d.delay : 1.2;
       S.units.push(u);
@@ -167,7 +167,8 @@
     S.hq = { x: 0, y: 0 };
     for (const u of S.units) { S.hq.x += u.x / S.units.length; S.hq.y = Math.max(S.hq.y, u.y); }
     const fb = L.foeBoost || {};
-    for (const d of L.enemy) S.units.push(makeUnit(S, Object.assign({}, d, { beh: d.ai || defaultBeh(d.type), card: d.ai, mul: (d.mul || 1) * (fb.mul || 1), shootMul: (d.shootMul || d.mul || 1) * (fb.mul || 1), moraleMul: (d.moraleMul || 1) * (fb.morale || 1) }), 1, idx++));
+    const dc = S.diff = H.diffCfg ? H.diffCfg(L, plan.diff) : { mul: 1, morale: 1, sense: 90, caution: 0 };
+    for (const d of L.enemy) S.units.push(makeUnit(S, Object.assign({}, d, { beh: d.ai || defaultBeh(d.type), card: d.ai, mul: (d.mul || 1) * (fb.mul || 1) * dc.mul, shootMul: (d.shootMul || d.mul || 1) * (fb.mul || 1) * dc.mul, moraleMul: (d.moraleMul || 1) * (fb.morale || 1) * dc.morale }), 1, idx++));
     S.men0 = [0, 0];
     for (const u of S.units) S.men0[u.side] += u.men0;
     S.planKey = JSON.stringify(plan);
@@ -222,8 +223,9 @@
     if (!t) { u.goal = null; u.pursuing = false; return; }
     if (t.fleeing && !u.noPursue) {
       u.pursuing = true; if (u.side === 1 && t.side === 0 && t.beh === 'feint') S.marks.lured = (S.marks.lured || 0) + 1;
-      u.disorder = Math.min(1, u.disorder + 0.085 * DT);
-      goTo(u, t.x, t.y, 1.2);
+      const cz = u.side === 1 && S.diff ? S.diff.caution : 0;
+      u.disorder = Math.min(1, u.disorder + 0.085 * DT * (1 - cz * 0.6));
+      goTo(u, t.x, t.y, 1.2 - cz * 0.25);
     } else {
       u.pursuing = false;
       // ateşli birlikler menzilde durup ateş eder
@@ -256,7 +258,8 @@
         S.log.push({ t: S.t, side: u.side, kind: 'rally', u: u.id });
         if (u.side === 1) S.feintEnd = S.t;
       }
-    } else { u.delay = 0; B.advance(S, u, 1.05); }
+    } else if (u.side === 0 && u.T.range && u.type === 'lcav') { u.delay = 0; B.skirmish(S, u); } // atlı okçu dönünce yine ok yağdırır
+    else { u.delay = 0; B.advance(S, u, 1.05); }
   };
 
   B.ambush = function (S, u) {
@@ -445,6 +448,35 @@
     }
     B.advance(S, u);
   };
+  // fırsatçı komutan: kanatlarının ardında bekler, yalnız kaçan, dağınık ya da yıpranmış hedefe atılır
+  B.opportunist = function (S, u) {
+    if (S.t < u.delay) return holdShoot(S, u);
+    if (u.engaged.length) { const t = u.engaged[0]; goTo(u, t.x, t.y, 0.9); return; }
+    let best = null, bd = 1e9;
+    for (const e of S.units) {
+      if (!targetable(S, u, e)) continue;
+      const d = hyp(e.x - u.x, e.y - u.y);
+      const weak = (e.fleeing && !u.noPursue) || e.disorder > 0.45 || e.morale < e.morale0 * 0.4;
+      if (weak && d < 520 && d < bd) { bd = d; best = e; }
+    }
+    if (best) {
+      if (best.fleeing) { u.pursuing = true; if (best.beh === 'feint') S.marks.lured = (S.marks.lured || 0) + 1; u.disorder = Math.min(1, u.disorder + 0.07 * DT); }
+      else u.pursuing = false;
+      goTo(u, best.x, best.y, 1.1); return;
+    }
+    u.pursuing = false;
+    // kanatların ardında, onların ortalamasının biraz gerisinde
+    let sx = 0, sy = 0, n = 0;
+    for (const v of S.units) if (v.side === u.side && v !== u && v.state === 'ok' && isCav(v)) { sx += v.x; sy += v.y; n++; }
+    if (n) goTo(u, sx / n, sy / n - u.fwd * -230, 0.8); else u.goal = null;
+  };
+  // tuzağı sezen birlik: geri çekilip toparlanır, düşman yaklaşırsa karşılık verir
+  B.regroup = function (S, u) {
+    const n = nearestEnemy(S, u);
+    if (n && hyp(n.x - u.x, n.y - u.y) < u.r + n.r + 40) { goTo(u, n.x, n.y, 0.8); return; }
+    const ry = u.params.regroupY != null ? u.params.regroupY : 360;
+    if (Math.abs(u.y - ry) > 25) goTo(u, u.x + (500 - u.x) * 0.02, ry, 0.9); else u.goal = null;
+  };
   B.scout = function (S, u) {
     if (u.phase === 0) {
       const tx = clamp(u.hx + (u.hx < W / 2 ? -110 : 110), 60, W - 60), ty = u.hy + u.fwd * 280;
@@ -570,6 +602,8 @@
       if (hyp(p[0] - u.x, p[1] - u.y) < 18) u.pi++;
       return;
     }
+    // yol gizlenme yerinde bittiyse birlik varınca kendiliğinden pusuya yatar
+    if (u.order && u.order.hide && H.inCover(S.L, u.x, u.y)) { applyOrder(S, u, { type: 'ambush' }); return; }
     holdShoot(S, u);
   };
   B.attack = function (S, u) {
@@ -749,7 +783,7 @@
     // keşif: pusuları açığa çıkar (hafif süvari uzağı, herkes yakını görür; düşman pusuyu yalnızca çok yakından sezer)
     for (const s of U) {
       if (s.state !== 'ok' || (s.hidden && !s.revealed)) continue;
-      const rr = s.side === 0 ? (s.type === 'lcav' ? 420 : s.type === 'hcav' ? 260 : 150) : (s.beh === 'scout' ? 560 : 90);
+      const rr = s.side === 0 ? (s.type === 'lcav' ? 420 : s.type === 'hcav' ? 260 : 150) : (s.beh === 'scout' ? 560 : (S.diff ? S.diff.sense : 90));
       for (const e of U) if (e.side !== s.side && e.hidden && !e.revealed && hyp(e.x - s.x, e.y - s.y) < rr) {
         e.revealed = true; e.shock = false; S.log.push({ t: S.t, side: s.side, kind: 'reveal', u: e.id });
         if (s.side === 0) S.marks.scouted = (S.marks.scouted || 0) + 1;
@@ -777,6 +811,23 @@
       if (hp && !S.flags.hill && hyp(hp.x - u.x, hp.y - u.y) < 70) {
         if (S.hillEmptied) { S.flags.hill = { side: 0, t: S.t }; S.marks.hill = true; S.log.push({ t: S.t, side: 0, kind: 'seize', u: u.id }); }
         else if (!u.hillWarn) { u.hillWarn = true; S.warn.push({ t: S.t, u: u.id, text: 'Tepede hâlâ düşman var; tepe ancak düşman onu boşaltınca alınabilir.' }); }
+      }
+    }
+    // erken kapanan pusu: Moğollar vadinin derinine girmeden gizli birlik açığa çıkarsa tuzağı sezerler
+    if (S.L.trap && !S.trapDone) {
+      for (const u of U) {
+        if (u.side !== 0 || u.state !== 'ok') continue;
+        if (u.hidden && !u.revealed) { u.wasHidden = true; continue; }
+        if (!u.wasHidden) continue;
+        let deep = 0, all = 0;
+        for (const e of U) if (e.side === 1 && e.state === 'ok') { all += e.men; if (e.y > S.L.trap.deepY) deep += e.men; }
+        S.trapDone = true;
+        if (all && deep / all < S.L.trap.need) {
+          S.trapWarned = true;
+          for (const e of U) if (e.side === 1 && e.state === 'ok') { e.noPursue = true; e.forceNoPursue = true; e.pursuing = false; e.disorder *= 0.4; e.beh = e.T.range ? 'skirmish' : 'regroup'; e.phase = 1; }
+          S.log.push({ t: S.t, kind: 'event', id: 'trapWarned', text: S.L.trap.text, side: -1 });
+        } else S.marks.trapSprung = true;
+        break;
       }
     }
     // olaylar

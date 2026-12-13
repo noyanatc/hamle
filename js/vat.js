@@ -145,10 +145,14 @@
   }
   V.Batch = Batch;
 
-  /** tüm modelleri yükle; onProgress(0..1) */
+  /** modelleri yükle: yalnız caps içinde adı geçenler (bölüme göre); onProgress(0..1). Tekrar çağrılınca eksikleri ekler. */
   V.load = async function (base, scene, caps, onProgress) {
-    const man = await (await fetch(base + 'models.json')).json();
-    const files = Object.keys(man.rigs).map((r) => 'rig_' + r + '.bin').concat(Object.values(man.models).map((m) => m.file));
+    V.base = base; V.scene = scene;
+    if (!V.man) V.man = await (await fetch(base + 'models.json')).json();
+    const man = V.man;
+    const want = Object.keys(caps).filter((n) => man.models[n] && !V.models[n]);
+    const rigFiles = Object.keys(man.rigs).filter((r) => !V.rigs[r]).map((r) => 'rig_' + r + '.bin');
+    const files = rigFiles.concat(want.map((n) => man.models[n].file));
     let done = 0;
     const bufs = {};
     await Promise.all(files.map(async (f) => {
@@ -158,14 +162,13 @@
       done++; if (onProgress) onProgress(done / files.length);
     }));
     for (const [rn, ri] of Object.entries(man.rigs)) {
+      if (V.rigs[rn]) continue;
       const data = new Uint16Array(bufs['rig_' + rn + '.bin']);
       const tex = new T.DataTexture(data, ri.J * 3, ri.rows, T.RGBAFormat, T.HalfFloatType);
       tex.minFilter = tex.magFilter = T.NearestFilter; tex.generateMipmaps = false; tex.needsUpdate = true;
       V.rigs[rn] = { tex, clips: ri.clips, J: ri.J };
     }
-    for (const [mn, mi] of Object.entries(man.models)) {
-      V.models[mn] = new Batch(mn, mi, bufs[mi.file], V.rigs[mi.rig], caps[mn] || 64, scene);
-    }
+    for (const mn of want) { const mi = man.models[mn]; V.models[mn] = new Batch(mn, mi, bufs[mi.file], V.rigs[mi.rig], caps[mn] || 64, scene); }
     V.ready = true;
     return V;
   };

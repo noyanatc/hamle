@@ -137,6 +137,11 @@
     for (let i = 0; i < (strong ? 4 : 2); i++) emit(F.dust, x + (Math.random() - 0.5) * 14, y + 2, z + (Math.random() - 0.5) * 14, (Math.random() - 0.5) * 4, 2 + Math.random() * 3, (Math.random() - 0.5) * 4, 7, 8, 2.2, 0.22, 0.62, 0.53, 0.41);
     for (let i = 0; i < (strong ? 6 : 3); i++) emit(F.spark, x + (Math.random() - 0.5) * 12, y + 3 + Math.random() * 4, z + (Math.random() - 0.5) * 12, (Math.random() - 0.5) * 14, 6 + Math.random() * 8, (Math.random() - 0.5) * 14, 1.1, -0.6, 0.35 + Math.random() * 0.25, 1.0, 1.0, 0.75, 0.35);
   };
+  /** duman (Hattin: kuru otlar yakıldı): büyük, ağır yükselen gri bulut */
+  F.smoke = function (x, z, k) {
+    const y = W.heightAt(x, z), c = 0.42 + Math.random() * 0.12;
+    emit(F.dust, x + (Math.random() - 0.5) * 20, y + 2, z + (Math.random() - 0.5) * 20, 1.5 + Math.random() * 2, 3 + Math.random() * 3, (Math.random() - 0.5) * 2, 14 + Math.random() * 10, 16 * (k || 1), 4 + Math.random() * 2, 0.42, c, c * 0.95, c * 0.9);
+  };
   /** ok düştüğü yerde küçük toz */
   F.puff = function (x, z) { const y = W.heightAt(x, z); emit(F.dust, x, y + 0.5, z, 0, 1.2, 0, 2.5, 3, 1.0, 0.25, 0.7, 0.62, 0.48); };
 

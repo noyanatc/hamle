@@ -16,6 +16,35 @@
   const L = {
     id: 'malazgirt', order: 3, title: 'Malazgirt', year: '1071', date: '26 Ağustos 1071', place: 'Malazgirt Ovası, Muş',
     you: 'Sultan Alp Arslan', foe: 'İmparator IV. Romanos Diogenes', youSide: 'Selçuklular', foeSide: 'Bizanslılar',
+    youShort: 'Selçuklu', foeShort: 'Bizans', emblem: ['crescent', 'cross'],
+    // zorluk ve ipucu: tek veri alanı (cevap asla yazıyla söylenmez; kolay seviyede ikinci cümle ve ilk yenilgide yaklaştıran ipucu)
+    difficulty: {
+      story: 'Alp Arslan, bu zırhlı orduyu göğüs göğüse yenemeyeceğini biliyordu.',
+      easyLine: 'Peşine düşen düşman, düzenini kaybeder.',
+      lossHint: 'Kanatlarını parlayan tepelerin ardına sürükle. Alp Arslan önce ok yağdırsın, Bizans yaklaşınca kaçar gibi yapsın.'
+    },
+    // açılış sineması: kamera Bizans zırhlarına iner, sonra iki yandaki tepelerin üzerinde oyalanır
+    cine: {
+      title: 'MALAZGİRT', sub: '26 Ağustos 1071', drums: 64,
+      keys: [
+        { t: 0, tx: -120, tz: -560, dist: 70, yaw: -0.4, pitch: 0.1, fov: 38 },
+        { t: 5, tx: 60, tz: -575, dist: 95, yaw: 0.35, pitch: 0.14, fov: 38 },
+        { t: 9, tx: -205, tz: 110, dist: 230, yaw: -0.6, pitch: 0.32, fov: 40 },
+        { t: 13, tx: -195, tz: 120, dist: 200, yaw: -0.25, pitch: 0.3, fov: 40 },
+        { t: 16.5, tx: 205, tz: 110, dist: 230, yaw: 0.5, pitch: 0.32, fov: 40 },
+        { t: 20, tx: 0, tz: 140, dist: 640, yaw: 0, pitch: 0.75, fov: 42 }
+      ]
+    },
+    ui: {
+      foeCharge: ['Romanos hücuma kalktı!', 'Bizans ağır piyadesi ileri atılıyor.'],
+      ambush: ['Hilal kapanıyor!', 'Tepelerdeki atlı okçular pusudan çıktı.'],
+      foeCmdFall: ['Romanos\'un sancağı düştü!', 'İmparatorun ordusu çözülüyor.'],
+      myCmdFall: ['Alp Arslan\'ın sancağı düştü!', 'Ordun dağılıyor.'],
+      start: 'Bizans ordusu ağır ağır yaklaşıyor.', watch: 'Alp Arslan\'ın planını izle. İstersen araya gir.',
+      win: { rout: 'Bizans ordusu dağıldı.', cmd: 'Romanos kaçtı; Bizans ordusu çözüldü.' },
+      lose: { rout: 'Ordun dağıldı.', cmd: 'Alp Arslan düştü; ordu çözülüyor.', time: 'Akşam çöktü, Bizans hâlâ ayakta.' },
+      noTactic: 'Kazandın, ama Alp Arslan\'ın dâhice hamlesini kullanmadın.'
+    },
     intro: 'Bizans ordusu kalabalık, ağır zırhlı ve göğüs göğüse savaşa hazır. Senin atlı okçuların hızlı ama göğüs göğüse savaşta onlara denk değil; savaşı nerede ve nasıl yapacağını sen seçmelisin.',
     forces: { you: '≈ 20.000 – 30.000', foe: '≈ 40.000 – 60.000', ratio: 0.38 },
     terrain,
@@ -31,10 +60,10 @@
     // Ritim: açılış (Bizans ağır yürüyüşü) → taciz (atlı okçular) → sahte kaçış → kovalama → hilal (pusu) → çöküş.
     timeScale: 0.24, tmax: 125, lethal: 0.45, lethalShot: 0.8, deployY: 820,
     player: [
-      { id: 'alparslan', type: 'lcav', name: 'Alp Arslan ve merkez atlı okçular', short: 'Alp Arslan', men: 6000, mul: 1.4, moraleMul: 1.3, slot: 'arka', commander: true, params: Object.assign({}, P0, { rallyY: 1280 }) },
+      { id: 'alparslan', type: 'lcav', name: 'Alp Arslan ve merkez atlı okçular', short: 'Alp Arslan', men: 6000, mul: 1.4, moraleMul: 1.3, slot: 'merkez', commander: true, params: Object.assign({}, P0, { rallyY: 1280 }) },
       { id: 'sol', type: 'lcav', name: 'Sol kanat atlı okçuları', short: 'Sol kanat', men: 5000, mul: 1.4, moraleMul: 1.2, slot: 'sol_kanat', params: P0 },
       { id: 'sag', type: 'lcav', name: 'Sağ kanat atlı okçuları', short: 'Sağ kanat', men: 5000, mul: 1.4, moraleMul: 1.2, slot: 'sag_kanat', params: P0 },
-      { id: 'gulam', type: 'hcav', name: 'Gulam ağır süvarisi', short: 'Gulamlar', men: 4000, mul: 1.6, moraleMul: 1.3, slot: 'merkez', params: P0 }
+      { id: 'gulam', type: 'hcav', name: 'Gulam ağır süvarisi', short: 'Gulamlar', men: 4000, mul: 1.6, moraleMul: 1.3, slot: 'arka', params: P0 }
     ],
     enemy: [
       { id: 'romanos', type: 'hinf', name: 'Romanos ve merkez kolu', short: 'Romanos', men: 16000, x: 500, y: 160, ai: 'march', commander: true, moraleMul: 1.1, params: { spd: 0.42, engage: 210, maxMarch: 85 } },
@@ -83,6 +112,7 @@
       'Merkezin kaçıyormuş gibi yaparsa Bizanslılar peşine düşer. Peki iki yandaki tepelerde kim bekliyor olmalı?'
     ],
     history: {
+      title: 'Malazgirt Zaferi',
       text: 'Malazgirt\'te Alp Arslan, ağır zırhlı Bizans ordusuyla göğüs göğüse çarpışmaktan kaçındı. Selçuklu merkezi gün boyu geri çekilerek Bizanslıları ovanın içlerine çekti, atlı okçular kanatlardan yıpratıcı ok yağmuru sürdürdü. Akşama doğru Romanos kampına dönmek için ordusunu çevirince düzen bozuldu; artçıyı komuta eden Andronikos Dukas imparatoru beklemeden çekildi. Selçuklular hilal biçiminde kapandı ve Bizans ordusu dağıldı. IV. Romanos Diogenes esir düştü; bir Bizans imparatorunun Müslüman bir hükümdara esir düşmesi bir ilkti.',
       simplified: 'Oyunda basitleştirildi: Bir günü aşkın süren çatışma birkaç dakikaya indirildi. Bizans ordusundaki Uz ve Peçenek paralı askerlerin saf değiştirmesi ve Ahlat yöresindeki ön çarpışmalar gösterilmedi.',
       lossHist: 8, lossText: 'Selçuklu kayıpları kaynaklarda net değil, ama Bizans\'a göre çok hafif olduğu kabul edilir; oyunda ölçü %8.'
