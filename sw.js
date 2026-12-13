@@ -1,12 +1,13 @@
 /* HAMLE — çevrimdışı önbellek (ilk yüklemeden sonra internetsiz çalışır).
    Sayfa önce ağdan istenir (yeni sürüm hemen gelsin), ağ yoksa önbellekten açılır. */
-const VERSION = 'hamle-v2-0-0';
+const VERSION = 'hamle-v3-0-0';
 const FILES = [
   './', 'index.html', 'css/style.css', 'manifest.webmanifest',
   'vendor/three.min.js',
-  'js/sim.js', 'js/r3d.js', 'js/audio.js', 'js/ui.js',
-  'js/levels/_common.js', 'js/levels/00-egitim.js', 'js/levels/01-gaugamela.js', 'js/levels/02-cannae.js', 'js/levels/03-malazgirt.js',
-  'js/levels/04-hattin.js', 'js/levels/05-ayncalut.js', 'js/levels/06-azincourt.js', 'js/levels/07-mohac.js', 'js/levels/08-austerlitz.js',
+  'js/sim.js', 'js/levels/_common.js', 'js/levels/03-malazgirt.js',
+  'js/world.js', 'js/vat.js', 'js/army.js', 'js/fx.js', 'js/audio.js', 'js/ui.js',
+  'assets/m/byz_ban.bin', 'assets/m/byz_cav.bin', 'assets/m/byz_cbn.bin', 'assets/m/byz_cmd.bin', 'assets/m/byz_inf.bin', 'assets/m/models.json', 'assets/m/rig_cav.bin', 'assets/m/rig_inf.bin', 'assets/m/sel_cav.bin', 'assets/m/sel_cbn.bin', 'assets/m/sel_cmd.bin', 'assets/m/sel_gul.bin',
+  'assets/t/dry_ground_01.jpg', 'assets/t/rocky_terrain_02.jpg', 'assets/t/sparse_grass.jpg', 'assets/t/withered_grass.jpg',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png'
 ];
 self.addEventListener('install', (e) => {

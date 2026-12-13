@@ -1,11 +1,12 @@
 {
   "name": "hamle",
-  "version": "2.0.0",
-  "description": "HAMLE — tarihi savaşlar, tam komuta, 3D",
+  "version": "3.0.0",
+  "description": "HAMLE — Malazgirt 1071, 3D mobil tarih stratejisi",
   "scripts": {
-    "test": "node test/balance.js all 100 && node test/touch.js",
+    "test": "node test/balance.js malazgirt 80 && node test/duzen.js",
     "shots": "node test/shots.js",
-    "build:three": "esbuild vendor-src/three-entry.js --bundle --minify --format=iife --global-name=THREE --outfile=vendor/three.min.js --legal-comments=eof"
+    "build:three": "esbuild vendor-src/three-entry.js --bundle --minify --format=iife --global-name=THREE --outfile=vendor/three.min.js --legal-comments=eof",
+    "oyna": "node test/oyna.js"
   },
   "keywords": [],
   "author": "",
@@ -13,6 +14,7 @@
   "type": "commonjs",
   "devDependencies": {
     "esbuild": "^0.28.2",
+    "meshoptimizer": "^1.3.0",
     "playwright": "^1.66.0",
     "three": "^0.187.0"
   },

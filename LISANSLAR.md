@@ -1,0 +1,37 @@
+# HAMLE — Kullanılan hazır içerik ve lisansları
+
+Oyundaki bütün 3D modeller ve dokular **CC0 1.0 (Kamu Malı)** lisanslıdır. CC0 dışında lisanslı hiçbir model, doku ya da ses kullanılmadı. Sesler tamamen kodla (WebAudio) üretilir; dış ses dosyası yoktur.
+
+## 3D modeller ve animasyonlar
+
+| Kullanıldığı yer | Kaynak | Yazar | Lisans |
+|---|---|---|---|
+| Bizans piyadesi ve sancaktarı (`byz_inf`, `byz_ban`) — temel gövde `Knight_Male` | Ultimate Animated Character Pack | Quaternius (quaternius.com) | CC0 1.0 |
+| Bizans süvarisi, sancaktarı ve İmparator Romanos (`byz_cav`, `byz_cbn`, `byz_cmd`) — binici `Knight_Golden_Male` | Ultimate Animated Character Pack | Quaternius | CC0 1.0 |
+| Selçuklu atlı okçusu, sancaktar ve Alp Arslan (`sel_cav`, `sel_cbn`, `sel_cmd`) — binici `Ninja_Sand` | Ultimate Animated Character Pack | Quaternius | CC0 1.0 |
+| Selçuklu gulam süvarisi (`sel_gul`) — binici `Soldier_Male` | Ultimate Animated Character Pack | Quaternius | CC0 1.0 |
+| Atlar (`Horse`, `Horse_White`) ve at animasyonları (yürüme, dörtnala, ölüm) | Ultimate Animated Animals | Quaternius | CC0 1.0 |
+| Yürüme, koşma, kılıç vurma, ok atma, vurulma, ölüm, zafer animasyonları | Ultimate Animated Character Pack (aynı iskelet) | Quaternius | CC0 1.0 |
+
+Kalkan, mızrak, yay, sadak, sancak, sorguç, sarık-miğfer ve at çulu, `araclar/pisir.mjs` içinde kodla üretilmiş basit geometrilerdir (bu projeye ait). Modeller aynı araçla yeniden boyandı, tek bir iskelete bağlandı ve animasyon dokusuna (VAT) pişirildi.
+
+Lisans metni: https://creativecommons.org/publicdomain/zero/1.0/
+
+## Zemin dokuları (Poly Haven, polyhaven.com)
+
+| Dosya | Doku | Yazar | Lisans |
+|---|---|---|---|
+| `assets/t/withered_grass.jpg` | Withered Grass | Charlotte Baglioni | CC0 1.0 |
+| `assets/t/sparse_grass.jpg` | Sparse Grass | Amal Kumar | CC0 1.0 |
+| `assets/t/dry_ground_01.jpg` | Dry Ground 01 | Rob Tuytel | CC0 1.0 |
+| `assets/t/rocky_terrain_02.jpg` | Rocky Terrain 02 | Amal Kumar | CC0 1.0 |
+
+Dokular 512 piksele küçültüldü.
+
+## Yazılım
+
+| Kütüphane | Lisans |
+|---|---|
+| three.js (`vendor/three.min.js`) | MIT |
+| meshoptimizer (yalnız geliştirmede, model sadeleştirme) | MIT |
+| Playwright (yalnız testlerde) | Apache 2.0 |

@@ -1,2 +1,2 @@
-// Hamle için Three.js alt kümesi (esbuild ile tek dosyaya paketlenir)
-export { BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide, DynamicDrawUsage, Euler, Float32BufferAttribute, Fog, Group, HemisphereLight, IcosahedronGeometry, InstancedMesh, Line, LineBasicMaterial, LineDashedMaterial, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Points, Quaternion, SRGBColorSpace, Scene, ShaderMaterial, TorusGeometry, Vector3, WebGLRenderer } from 'three';
+// Hamle 3 için Three.js (tam çekirdek; esbuild ile tek dosyaya paketlenir)
+export * from 'three';

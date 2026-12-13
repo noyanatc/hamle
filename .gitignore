@@ -3,3 +3,5 @@ shots/
 *.log
 .env
 araclar/
+_indir/
+_v2/

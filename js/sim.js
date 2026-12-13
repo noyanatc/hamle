@@ -113,6 +113,7 @@
       dmgIn: 0, morIn: 0, seen: new Set(), shotT: 0, fired: 0, lastShot: null, kills: 0,
       yielded: 0, fwd: side === 0 ? -1 : 1, aiSide: side === 1, mul: d.mul || 1, smul: d.shootMul || d.mul || 1, defMul: d.defMul || 1
     };
+    if (d.speedMul) u.spdMul = d.speedMul;
     const scale = clamp(0.82 + 0.55 * Math.sqrt(d.men / S.maxMen), 0.8, 1.4);
     u.r = T.r * scale;
     if (u.beh === 'yield') u.r *= 1.18;
@@ -265,7 +266,7 @@
       for (const e of S.units) {
         if (e.side === u.side || e.state !== 'ok') continue;
         const d = hyp(e.x - u.x, e.y - u.y);
-        if (d < (u.params.r || 300) || (e.pursuing && d < 460)) { trig = true; break; }
+        if (d < (u.params.r || 300) || (e.pursuing && d < (u.params.rp || 460))) { trig = true; break; }
       }
       if (trig) {
         u.phase = 1; u.hidden = false; u.delay = 0;
@@ -273,6 +274,11 @@
         else u.shock = false;
       }
       return;
+    }
+    // pusudan çıkan birlik önce kovalayan (düzeni bozulmuş) düşmanı vurur
+    if (u.params.huntPursuer && S.t >= u.delay) {
+      const t = pickTarget(S, u, { score: (e, d) => d - (e.pursuing || e.disorder > 0.25 ? 260 : 0) - (e.commander ? 80 : 0) });
+      if (t) { goTo(u, t.x, t.y, 1.1); return; }
     }
     B.advance(S, u, 1.1);
   };
@@ -499,6 +505,26 @@
     if (mx == null || S.t < (u.params.wait || 0)) { goTo(u, u.hx, u.hy, 0.6); return; }
     goTo(u, clamp(mx + side * 50, 60, W - 60), u.hy, 0.85);
   };
+  // ağır yürüyüş (Malazgirt Bizans ordusu): düzenli ve yavaş ilerler; düşman yaklaşınca, vurulunca ya da süre dolunca saldırıya geçer
+  B.march = function (S, u) {
+    if (u.phase === 0) {
+      let near = 1e9;
+      for (const e of S.units) if (e.side !== u.side && e.state === 'ok' && !(e.hidden && !e.revealed)) near = Math.min(near, hyp(e.x - u.x, e.y - u.y));
+      const hurt = u.men < u.men0 * (u.params.hurt || 0.9);
+      const lead = u.params.with && S.units.find((v) => v.side === u.side && v.id === u.params.with);
+      const follow = lead && lead.phase >= 1 && S.t > (u.params.withDelay || 0) + (lead.engageT || 0);
+      if (lead && lead.phase >= 1 && lead.engageT == null) lead.engageT = S.t;
+      if (near < (u.params.engage || 230) || u.engaged.length || hurt || follow || S.t > (u.params.maxMarch || 999)) {
+        u.phase = 1; u.delay = 0; S.log.push({ t: S.t, side: u.side, kind: 'engage', u: u.id });
+      } else {
+        const stop = u.params.stopY;
+        if (stop != null && (u.y - stop) * u.fwd > 0) { u.goal = null; return; }
+        goTo(u, u.hx, u.y + u.fwd * 200, u.params.spd || 0.45);
+        return;
+      }
+    }
+    B.advance(S, u, u.params.chargeSpd || 1);
+  };
   B.withdraw = function (S, u) {
     goTo(u, u.x, u.side === 0 ? HGT + 200 : -200, 0.9);
   };
@@ -521,8 +547,10 @@
     u.pursuing = false;
     if (t.morale < t.morale0 * 0.3 || t.disorder > 0.5 || t.state !== 'ok') { goTo(u, t.x, t.y, 1.1); return; }
     const R = u.T.range || 180;
-    if (d > R * 0.85) goTo(u, t.x, t.y, 0.9);
-    else if (d < R * 0.55) goTo(u, u.x - (t.x - u.x) / d * 80, u.y - (t.y - u.y) / d * 80, 0.8);
+    // mesafe kenardan kenara ölçülür (yoksa okçular farkında olmadan göğüs göğüse savaşa girer)
+    const de = d - u.r - t.r;
+    if (de > R * 0.8) goTo(u, t.x, t.y, 0.9);
+    else if (de < R * 0.45) goTo(u, u.x - (t.x - u.x) / d * 90, u.y - (t.y - u.y) / d * 90, 1.0);
     else u.goal = null;
   };
   B.lured = function (S, u) {
@@ -806,7 +834,7 @@
           if (e.state === 'rout') m *= 1.9;
           if (e.fleeing) m *= 1.25;
           if (S.flags.water && S.flags.water.side !== a.side) m *= 0.8;
-          m *= DT;
+          m *= DT * (S.L.lethal || 1);
           e.dmgIn += m;
           e.morIn += (m / eff(e.men)) * 100 * KMOR * (f > 1 ? f * 0.9 : 1) * moraleMul(e);
           a.kills += m;
@@ -829,7 +857,7 @@
             if (t.tr.forest) m *= 0.5;
             if (t.tr.hill && !a.tr.hill) m *= 0.85;
             m *= 1 + 0.5 * t.disorder;
-            m *= DT;
+            m *= DT * (S.L.lethalShot || S.L.lethal || 1);
             t.dmgIn += m;
             t.morIn += (m / eff(t.men)) * 100 * KMOR * (a.type === 'art' ? 2.4 : 1.05) * moraleMul(t);
             a.lastShot = t; a.fired += DT;
@@ -878,7 +906,7 @@
       if (u.goal && !lockMelee) {
         const dx = u.goal.x - u.x, dy = u.goal.y - u.y, d = hyp(dx, dy);
         if (d > 1) {
-          let sp = u.T.speed * u.goal.spd * terrainSpeed(S, u) * (1 - 0.45 * u.fatigue) * formSpeed(u);
+          let sp = u.T.speed * (u.spdMul || 1) * u.goal.spd * terrainSpeed(S, u) * (1 - 0.45 * u.fatigue) * formSpeed(u);
           if (u.side === 0 && u.pace === 'run' && u.state === 'ok') { sp *= 1.35; u.fatigue = Math.min(1, u.fatigue + 0.05 * DT); }
           if (u.state === 'rout') sp = u.T.speed * 1.0 * terrainSpeed(S, u);
           const s = Math.min(d, sp * DT);
@@ -961,9 +989,9 @@
     else if (ecmd && ecmd.state !== 'ok') res = { win: true, reason: 'cmd' };
     else if (p < thr) res = { win: false, reason: 'rout' };
     else if (pcmd && pcmd.state !== 'ok') res = { win: false, reason: 'cmd' };
-    else if (S.t >= TMAX) res = (S.L.timeWin && losses(S, 0) < losses(S, 1) * S.L.timeWin) ? { win: true, reason: 'hold' } : { win: false, reason: 'time' };
+    else if (S.t >= (S.L.tmax || TMAX)) res = (S.L.timeWin && losses(S, 0) < losses(S, 1) * S.L.timeWin) ? { win: true, reason: 'hold' } : { win: false, reason: 'time' };
     if (res && !S.endT) { S.endT = S.t; S.pendingRes = res; }
-    if (S.endT && (S.t - S.endT > 2.2 || S.t >= TMAX + 2.3)) {
+    if (S.endT && (S.t - S.endT > 2.2 || S.t >= (S.L.tmax || TMAX) + 2.3)) {
       const r = S.pendingRes;
       r.t = S.endT; r.loss = losses(S, 0); r.eloss = losses(S, 1);
       r.tactic = !!(r.win && S.L.tactic && S.L.tactic(S, H)); r.script = S.script;

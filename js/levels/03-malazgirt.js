@@ -9,6 +9,10 @@
     { kind: 'label', x: 110, y: 1095, text: 'Tepeler', small: true },
     { kind: 'label', x: 890, y: 1095, text: 'Tepeler', small: true }
   ];
+  // oyuncu birlikleri: pusu yakından ya da kovalayan düşman tepelerin önüne gelince tetiklenir ve önce kovalayanı vurur
+  const P0 = { r: 190, rp: 420, maxWait: 95, huntPursuer: true };
+  // Bizans kanatları: merkezle aynı ağır yürüyüş; Romanos saldırıya geçince birkaç saniye sonra onlar da atılır
+  const PW = { spd: 0.2, engage: 240, maxMarch: 85, with: 'romanos', withDelay: 4 };
   const L = {
     id: 'malazgirt', order: 3, title: 'Malazgirt', year: '1071', date: '26 Ağustos 1071', place: 'Malazgirt Ovası, Muş',
     you: 'Sultan Alp Arslan', foe: 'İmparator IV. Romanos Diogenes', youSide: 'Selçuklular', foeSide: 'Bizanslılar',
@@ -23,17 +27,20 @@
       { id: 'sag_tepe', x: 890, y: 900, label: 'Sağ tepeler (gizli)', cover: true },
       { id: 'arka', x: 500, y: 1250, label: 'Arka' }
     ],
+    // HAMLE 3 temposu: 1× hızda gerçek saniyede 0,42 sim saniyesi; savaş 3-5 dakika sürer.
+    // Ritim: açılış (Bizans ağır yürüyüşü) → taciz (atlı okçular) → sahte kaçış → kovalama → hilal (pusu) → çöküş.
+    timeScale: 0.24, tmax: 125, lethal: 0.45, lethalShot: 0.8, deployY: 820,
     player: [
-      { id: 'alparslan', type: 'lcav', name: 'Alp Arslan ve merkez atlı okçular', short: 'Alp Arslan', men: 6000, mul: 1.4, moraleMul: 1.3, slot: 'arka', commander: true },
-      { id: 'sol', type: 'lcav', name: 'Sol kanat atlı okçuları', short: 'Sol kanat', men: 5000, mul: 1.4, moraleMul: 1.2, slot: 'sol_kanat' },
-      { id: 'sag', type: 'lcav', name: 'Sağ kanat atlı okçuları', short: 'Sağ kanat', men: 5000, mul: 1.4, moraleMul: 1.2, slot: 'sag_kanat' },
-      { id: 'gulam', type: 'hcav', name: 'Gulam ağır süvarisi', short: 'Gulamlar', men: 4000, mul: 1.6, moraleMul: 1.3, slot: 'merkez' }
+      { id: 'alparslan', type: 'lcav', name: 'Alp Arslan ve merkez atlı okçular', short: 'Alp Arslan', men: 6000, mul: 1.4, moraleMul: 1.3, slot: 'arka', commander: true, params: Object.assign({}, P0, { rallyY: 1280 }) },
+      { id: 'sol', type: 'lcav', name: 'Sol kanat atlı okçuları', short: 'Sol kanat', men: 5000, mul: 1.4, moraleMul: 1.2, slot: 'sol_kanat', params: P0 },
+      { id: 'sag', type: 'lcav', name: 'Sağ kanat atlı okçuları', short: 'Sağ kanat', men: 5000, mul: 1.4, moraleMul: 1.2, slot: 'sag_kanat', params: P0 },
+      { id: 'gulam', type: 'hcav', name: 'Gulam ağır süvarisi', short: 'Gulamlar', men: 4000, mul: 1.6, moraleMul: 1.3, slot: 'merkez', params: P0 }
     ],
     enemy: [
-      { id: 'romanos', type: 'hinf', name: 'Romanos ve merkez kolu', short: 'Romanos', men: 16000, x: 500, y: 380, ai: 'advance', delay: 1, commander: true, moraleMul: 1.1 },
-      { id: 'bsol', type: 'hcav', name: 'Bizans sol kanadı (Bryennios)', short: 'Sol kanat', men: 8000, x: 250, y: 420, ai: 'advance', delay: 1 },
-      { id: 'bsag', type: 'hcav', name: 'Bizans sağ kanadı (Aluattes)', short: 'Sağ kanat', men: 8000, x: 750, y: 420, ai: 'advance', delay: 1 },
-      { id: 'andronikos', type: 'hinf', name: 'Artçı: Andronikos Dukas', short: 'Artçı', men: 12000, x: 500, y: 170, ai: 'hold', moraleMul: 1.1 }
+      { id: 'romanos', type: 'hinf', name: 'Romanos ve merkez kolu', short: 'Romanos', men: 16000, x: 500, y: 160, ai: 'march', commander: true, moraleMul: 1.1, params: { spd: 0.42, engage: 210, maxMarch: 85 } },
+      { id: 'bsol', type: 'hcav', name: 'Bizans sol kanadı (Bryennios)', short: 'Sol kanat', men: 8000, x: 250, y: 195, ai: 'march', speedMul: 0.78, params: PW },
+      { id: 'bsag', type: 'hcav', name: 'Bizans sağ kanadı (Aluattes)', short: 'Sağ kanat', men: 8000, x: 750, y: 195, ai: 'march', speedMul: 0.78, params: PW },
+      { id: 'andronikos', type: 'hinf', name: 'Artçı: Andronikos Dukas', short: 'Artçı', men: 12000, x: 500, y: 40, ai: 'march', moraleMul: 1.1, params: { spd: 0.3, stopY: 330, engage: 160, maxMarch: 999, hurt: 0.8 } }
     ],
     events: [
       {
@@ -41,7 +48,7 @@
         test: (S) => {
           const r = S.units.find((u) => u.id === 'romanos'), a = S.units.find((u) => u.id === 'andronikos');
           if (!r || !a || a.state !== 'ok' || a.loyal) return false;
-          return S.t > 8 && (r.disorder > 0.35 || r.y > 820 || S.units.some((u) => u.side === 1 && u.state === 'rout'));
+          return S.t > 30 && (r.disorder > 0.35 || r.y > 820 || S.units.some((u) => u.side === 1 && u.state === 'rout'));
         },
         run: (S) => {
           for (const u of S.units) {
@@ -53,9 +60,20 @@
     ],
     lowLoss: 15,
     foeBoost: { mul: 1.3, morale: 1.2 },
+    // Komutanın Hamlesi: önce taciz, Bizans yaklaşınca sahte kaçış, kovalayan Bizans tepelere girince hilal kapanır
     script: {
-      pos: { alparslan: { x: 500, y: 1000 }, gulam: { x: 500, y: 1250 }, sol: { x: 110, y: 900 }, sag: { x: 890, y: 900 } },
-      orders: { alparslan: 'feint', sol: 'ambush', sag: 'ambush' }
+      pos: { alparslan: { x: 500, y: 960 }, gulam: { x: 330, y: 1180 }, sol: { x: 110, y: 900 }, sag: { x: 890, y: 900 } },
+      orders: { alparslan: 'hold', sol: 'ambush', sag: 'ambush', gulam: 'hold' },
+      triggers: [
+        { id: 'harass', uids: ['alparslan'], o: 'skirmish', text: 'Atlı okçular Bizans saflarını ok yağmuruna tutuyor!',
+          when: (S, H) => { const r = H.E(S, 'romanos'); return r && (r.y > 400 || S.t > 24); } },
+        { id: 'feint', uids: ['alparslan'], o: 'feint', text: 'Alp Arslan\'ın merkezi kaçıyormuş gibi dönüyor…',
+          when: (S) => S.trig && S.trig.harass != null && S.t > S.trig.harass + 13 },
+        { id: 'skir2', uids: ['alparslan'], o: 'skirmish',
+          when: (S) => S.log.some((e) => e.kind === 'rally' && e.u === 'alparslan') },
+        { id: 'gulam', uids: ['gulam'], o: 'charge', text: 'Gulamlar hücuma kalktı!',
+          when: (S) => (S.marks.ambush || 0) >= 1 && S.t > (S.trig && S.trig.feint ? S.trig.feint + 6 : 999) }
+      ]
     },
     tactic: (S) => !!S.marks.feint && !!S.marks.lured && (S.marks.ambush || 0) >= 1,
     tacticText: 'Merkez kaçar gibi çekildi, Bizanslılar peşine düştü ve tepelerdeki pusu kapandı.',

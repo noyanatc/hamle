@@ -110,5 +110,35 @@
     tone(t + 0.6, 164.8, 2.4, 'sine', 0.08, 0.3);
     drum(t, 0.5);
   };
+  // HAMLE 3: ok vınlaması, seçim tıkı, davul temposu, çarpışma
+  A.whistle = function (n) {
+    if (!ok()) return;
+    const now = A.ctx.currentTime;
+    if (A.last.wh && now - A.last.wh < 0.5) return;
+    A.last.wh = now;
+    const k = Math.min(4, n || 3);
+    for (let i = 0; i < k; i++) {
+      const t = now + i * 0.07 + Math.random() * 0.05;
+      const o = A.ctx.createOscillator(); o.type = 'sine';
+      const f0 = 2300 + Math.random() * 700;
+      o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f0 * 0.45, t + 0.75);
+      const g = A.ctx.createGain(); env(g, t, 0.12, 0.6, 0.022);
+      o.connect(g); g.connect(A.master); o.start(t); o.stop(t + 0.85);
+      noise(t, 0.7, 5200, 2200, 6, 0.035, 'bandpass');
+    }
+  };
+  A.tick = function () { if (!ok()) return; const t = A.ctx.currentTime; tone(t, 1250, 0.035, 'square', 0.035); noise(t, 0.03, 5000, 3000, 1, 0.04, 'highpass'); };
+  A.order = function () { if (!ok()) return; const t = A.ctx.currentTime; tone(t, 520, 0.09, 'triangle', 0.07); tone(t + 0.07, 780, 0.12, 'triangle', 0.06); };
+  A.tempo = function (tp) { if (!ok() || !A.drumT || A.curTempo === tp) return; A.curTempo = tp; A.startDrums(tp); A.curTempo = tp; };
+  const _sd = A.startDrums; A.startDrums = function (tp) { A.curTempo = tp; _sd(tp); };
+  A.clash = function () {
+    if (!ok()) return;
+    const now = A.ctx.currentTime;
+    if (A.last.cl && now - A.last.cl < 0.35) return;
+    A.last.cl = now;
+    for (let i = 0; i < 3; i++) { const t = now + Math.random() * 0.25; noise(t, 0.09, 4200 + Math.random() * 2000, 2500, 8, 0.05, 'bandpass'); }
+    noise(now, 0.4, 500, 150, 0.8, 0.1, 'lowpass');
+  };
+  A.boom = function () { if (!ok()) return; const t = A.ctx.currentTime; drum(t, 0.9); noise(t, 1.2, 300, 40, 0.7, 0.35, 'lowpass'); };
   A.event = function () { if (!ok()) return; const t = A.ctx.currentTime; tone(t, 523.3, 0.3, 'triangle', 0.06); tone(t + 0.12, 659.3, 0.4, 'triangle', 0.05); };
 })(globalThis.Hamle = globalThis.Hamle || {});
