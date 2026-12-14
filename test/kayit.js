@@ -37,7 +37,7 @@ const DUMP = () => {
 
 (async () => {
   const W0 = 405, H0 = 720; // 9:16 dikey (oyundaki dikey görüş açısı ile aynı)
-  const o = await open({ viewport: { width: W0, height: H0 }, dpr: 1, hash: '#notrailer' });
+  const o = await open({ viewport: { width: W0, height: H0 }, dpr: 1, hash: '#notrailer#nofilm' });
   const p = o.page;
   await p.waitForFunction(() => window.Hamle && Hamle.UI && Hamle.UI.state && Hamle.UI.state().mode === 'menu', null, { timeout: 90000 });
   await p.evaluate(() => { localStorage.setItem('hamle.v4', JSON.stringify({ wins: { malazgirt: 1, ayncalut: 1 }, tutDone: true, seenTrailer: true, seenTip: true, diff: 'normal', sound: false })); });
@@ -56,7 +56,7 @@ const DUMP = () => {
         const row = clip.row + Math.floor(Math.max(f, 0));
         const yaw = Math.atan2(e[8], e[0]), sc = Math.hypot(e[0], e[1], e[2]);
         window.__rec.push(mi, row, e[12], e[13], e[14], yaw, sc, opa);
-        return orig(lod, e, clip, t0, rate, opa, hit, phase, arguments[8], arguments[9], arguments[10]);
+        return orig.apply(this, arguments);
       };
     });
   });
