@@ -32,6 +32,10 @@ Lisans metni: https://creativecommons.org/publicdomain/zero/1.0/
 
 Dokular 512 piksele küçültüldü.
 
+## Ara videolar ve ışık haritaları
+
+`assets/v/*.mp4` (fragman, Malazgirt ve Ayn Calut açılışları) ile `assets/t/isik_*.jpg` (araziye pişirilmiş gölge ve ortam ışığı örtmesi), oyunun kendi modelleri, dokuları ve kaydedilmiş sahneleriyle bu projede Blender Cycles ile üretildi (`araclar/sinema/`). Blender GPL lisanslıdır; Blender ile üretilen görüntüler ve videolar GPL kapsamında değildir, projenin kendi eseridir.
+
 ## Yazılım
 
 | Kütüphane | Lisans |
@@ -39,3 +43,5 @@ Dokular 512 piksele küçültüldü.
 | three.js (`vendor/three.min.js`) | MIT |
 | meshoptimizer (yalnız geliştirmede, model sadeleştirme) | MIT |
 | Playwright (yalnız testlerde) | Apache 2.0 |
+| Blender 4.5 LTS (yalnız geliştirmede, video işleme ve ışık pişirme) | GPL 2.0+ |
+| FFmpeg / x264 (yalnız geliştirmede, video kodlama) | GPL |

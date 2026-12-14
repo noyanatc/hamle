@@ -25,6 +25,17 @@ function bildir(text) {
     req.end(body);
   });
 }
+// Hazır kalıplar (her mesaj ⬜ HAMLE ile başlar; başka projelerin bildirimleriyle karışmasın)
+const SITE = 'https://noyanatc.github.io/hamle/';
+const link = (v) => SITE + (v ? '?v=' + v : '');
+bildir.kalip = {
+  renderSuruyor: () => '⬜ HAMLE — Kod bitti. HAMLE render\'ı devam ediyor, bitince ayrıca bildirim gelecek.',
+  renderBitti: (v) => '⬜ HAMLE render\'ı bitti ✅ Oyunu aç: ' + link(v),
+  yayinBitti: (v) => '⬜ HAMLE — Yayın bitti, yeni sürüm hazır ✅ Oyunu aç: ' + link(v),
+  renderYok: () => '⬜ HAMLE — Kod bitti. Render\'lık bir şey yok.',
+  hata: (sebep) => '⬜ HAMLE — HATA: ' + sebep,
+  link
+};
 module.exports = bildir;
 if (require.main === module) {
   bildir(process.argv.slice(2).join(' ') || '⬜ HAMLE — deneme').then(() => console.log('gönderildi'), (e) => { console.error('HATA: ' + e.message); process.exitCode = 1; });

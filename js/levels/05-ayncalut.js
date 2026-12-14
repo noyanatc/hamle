@@ -56,14 +56,18 @@
       0: { cmd: 'mam_cmd', lcav: 'mam_lcav', hcav: 'mam_cav', cbn: 'mam_cbn', inf: 'mam_cav', ban: 'mam_cbn' },
       1: { cmd: 'mon_cmd', lcav: 'mon_cav', hcav: 'mon_hcav', cbn: 'mon_cbn', inf: 'mon_inf', ban: 'mon_ban' }
     },
+    // başlangıç kadrajı: iki ordu ve vadi birlikte, alçak ve eğik açı
+    frame: { deploy: { pitch: 0.62 }, battle: { pitch: 0.36, dirPitch: 0.46 }, extra: [[80, 1000], [930, 1030], [500, 520]] },
     look: {
       // Eylül sabahı: güneş doğudan, alçak; zeytinlikler, yeşilimsi kuru ot, Tabor Dağı kuzeydoğuda
       sun: [0.82, 0.34, -0.22], sunCol: '#ffe6c4', sunI: 3.0, hemiSky: '#c6d9ee', hemiGround: '#6f6a48', hemiI: 1.2, horizon: '#d3d4c6', exposure: 1.08,
       tones: { g1: [0.66, 0.6, 0.36], g2: [0.56, 0.56, 0.33], d: [0.6, 0.48, 0.34], r: [0.55, 0.52, 0.47] },
+      // vadi: iki yanda yüksek sırtlar, kuzeyde daralan vadi ağzı; tepeler oyunda daha belirgin dursun diye görselde yükseltildi
+      hillScale: 1.7, rocks: 1100, rockHillFrac: 0.7, rockHills: 6,
       extraHills: [
-        { x: -430, z: 200, rx: 200, rz: 520, h: 62 }, { x: 440, z: 250, rx: 190, rz: 500, h: 52 },
-        { x: -380, z: -420, rx: 170, rz: 260, h: 30 }, { x: 400, z: -520, rx: 200, rz: 220, h: 26 },
-        { x: 600, z: -1400, rx: 300, rz: 260, h: 150 }
+        { x: -360, z: 200, rx: 190, rz: 560, h: 115 }, { x: 370, z: 250, rx: 180, rz: 540, h: 100 },
+        { x: -300, z: -380, rx: 150, rz: 240, h: 78 }, { x: 310, z: -470, rx: 160, rz: 220, h: 70 },
+        { x: 600, z: -1400, rx: 300, rz: 260, h: 150 }, { x: -520, z: -900, rx: 260, rz: 300, h: 90 }
       ],
       landmark: 'spring', peak: { x: 2600, z: -4200, r: 2000, h: 900, pow: 1.3, snow: false }, mountH: 0.75, mountRock: 0.6,
       grassHue: 0.14, trees: 420

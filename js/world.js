@@ -100,7 +100,7 @@
     HILLS = [];
     for (const t of L.terrain) if (t.kind === 'hill') {
       const p = W.toWorld(t.x, t.y);
-      HILLS.push({ x: p.x, z: p.z, rx: t.rx * 1.05 * XS, rz: t.ry * 1.05, h: t.decor ? 18 : (t.h || 60) * 0.5 });
+      HILLS.push({ x: p.x, z: p.z, rx: t.rx * 1.05 * XS, rz: t.ry * 1.05, h: t.decor ? 18 : (t.h || 60) * 0.5 * (lk.hillScale || 1) });
     }
     // ek tepeler (görsel çeşitlilik)
     for (const k of lk.extraHills) HILLS.push(Object.assign({}, k));
@@ -163,13 +163,16 @@
     for (const c of H.coverZones(L)) { const w = W.toWorld(c.x, c.y); covers.push(new T.Vector4(w.x, w.z, c.rx * XS, c.ry)); }
     while (covers.length < 4) covers.push(new T.Vector4(0, 0, 0, 0));
     W.coverU = W.coverU || { value: 0.0 };
+    // Blender Cycles ile pişirilmiş ışık: R = yumuşak güneş gölgesi, G = ortam ışığı örtmesi (AO)
+    const isikVar = ['malazgirt', 'ayncalut'].includes(L.id) && !/isiksiz/.test(location.hash);
+    const tL = isikVar ? new T.TextureLoader().load('assets/t/isik_' + L.id + '.jpg', () => { W.dirty = true; }) : null;
     const m = new T.MeshLambertMaterial({ color: '#ffffff' });
     m.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, { tG: { value: tex.grass }, tG2: { value: tex.grass2 }, tD: { value: tex.dirt }, tR: { value: tex.rock }, uCov: { value: covers }, uCovOn: W.coverU, uTime: W.time, uT1: { value: new T.Vector3(...W.look.tones.g1) }, uT2: { value: new T.Vector3(...W.look.tones.g2) }, uT3: { value: new T.Vector3(...W.look.tones.d) }, uT4: { value: new T.Vector3(...W.look.tones.r) } });
+      Object.assign(sh.uniforms, { tL: { value: tL }, uLOn: { value: tL ? (/isikharita/.test(location.hash) ? 2.0 : 1.0) : 0.0 }, tG: { value: tex.grass }, tG2: { value: tex.grass2 }, tD: { value: tex.dirt }, tR: { value: tex.rock }, uCov: { value: covers }, uCovOn: W.coverU, uTime: W.time, uT1: { value: new T.Vector3(...W.look.tones.g1) }, uT2: { value: new T.Vector3(...W.look.tones.g2) }, uT3: { value: new T.Vector3(...W.look.tones.d) }, uT4: { value: new T.Vector3(...W.look.tones.r) } });
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP; varying vec3 vWN;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP = (modelMatrix * vec4(transformed,1.0)).xyz; vWN = normal;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-        varying vec3 vWP; varying vec3 vWN; uniform sampler2D tG, tG2, tD, tR; uniform vec4 uCov[4]; uniform float uCovOn; uniform float uTime; uniform vec3 uT1, uT2, uT3, uT4;
+        varying vec3 vWP; varying vec3 vWN; uniform sampler2D tG, tG2, tD, tR, tL; uniform float uLOn; uniform vec4 uCov[4]; uniform float uCovOn; uniform float uTime; uniform vec3 uT1, uT2, uT3, uT4;
         // her doku kendi ortalamasına bölünür: katmanlar parlaklığı değil yalnız deseni değiştirir (lekesiz zemin)
         vec3 tri(sampler2D t, vec2 p, vec3 tone){ vec3 avg = max(textureLod(t, vec2(0.5), 12.0).rgb, vec3(0.05)); vec3 c = mix(texture2D(t, p).rgb, texture2D(t, p * 0.23 + 0.37).rgb, 0.4); float l = dot(c / avg, vec3(0.33, 0.42, 0.25)); return tone * mix(1.0, l, 0.9); }
         float hs(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
@@ -188,7 +191,12 @@
           for (int i = 0; i < 4; i++) { if (uCov[i].z <= 0.0) continue; vec2 q = (vWP.xz - uCov[i].xy) / uCov[i].zw; float e = length(q);
             cov = max(cov, ((1.0 - smoothstep(0.93, 1.0, e)) * smoothstep(0.8, 0.95, e)) * 0.95 + (1.0 - smoothstep(0.2, 1.0, e)) * 0.3); }
           c = mix(c, vec3(1.0, 0.82, 0.35), cov * uCovOn * (0.75 + 0.25 * sin(uTime * 2.4)));
-          diffuseColor.rgb *= c;`);
+          diffuseColor.rgb *= c;`)
+        .replace('vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;', `
+          vec2 lUV = vec2((vWP.x + 1700.0) / 3400.0, (1850.0 - vWP.z) / 4200.0);
+          vec2 lm = uLOn > 0.5 ? texture2D(tL, lUV).rg : vec2(1.0);
+          vec3 outgoingLight = reflectedLight.directDiffuse * mix(0.4, 1.0, lm.r) * mix(0.6, 1.0, lm.g) + reflectedLight.indirectDiffuse * mix(0.35, 1.0, lm.g) + totalEmissiveRadiance;
+          if (uLOn > 1.5) outgoingLight = vec3(lm.r, lm.g, 1.0);`);
     };
     const mesh = new T.Mesh(g, m); mesh.receiveShadow = true;
     S.add(mesh); W.terrain = mesh;
@@ -364,11 +372,12 @@
     for (let i = 0; i < p.count; i++) { const f = 0.8 + 0.35 * Math.sin(p.getX(i) * 5.1 + p.getY(i) * 3.3 + p.getZ(i) * 4.7); p.setXYZ(i, p.getX(i) * f, p.getY(i) * f * 0.6, p.getZ(i) * f); }
     geo.computeVertexNormals();
     const m = new T.MeshLambertMaterial({ color: '#9b8e7c', flatShading: true });
-    const N = 420, mesh = new T.InstancedMesh(geo, m, N);
+    const lk = W.look, N = lk.rocks || 420, NH = Math.round(N * (lk.rockHillFrac || 0.52)), HN = Math.min(HILLS.length, lk.rockHills || 2);
+    const mesh = new T.InstancedMesh(geo, m, N);
     const mt = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), v = new T.Vector3(), s = new T.Vector3(), col = new T.Color();
     for (let i = 0; i < N; i++) {
-      let x, z; const onHill = i < 220 && HILLS.length;
-      if (onHill) { const k = HILLS[i % Math.min(HILLS.length, 2)]; const a = rnd() * 6.28, r = Math.sqrt(rnd()) * 1.3; x = k.x + Math.cos(a) * k.rx * r; z = k.z + Math.sin(a) * k.rz * r; }
+      let x, z; const onHill = i < NH && HILLS.length;
+      if (onHill) { const k = HILLS[i % HN]; const a = rnd() * 6.28, r = Math.sqrt(rnd()) * 1.3; x = k.x + Math.cos(a) * k.rx * r; z = k.z + Math.sin(a) * k.rz * r; }
       else { x = (rnd() - 0.5) * 2600; z = -1700 + rnd() * 2800; }
       const sz = (onHill ? 1.5 : 1) * (0.8 + Math.pow(rnd(), 3) * 6);
       mt.compose(v.set(x, heightAt(x, z) - sz * 0.15, z), q.setFromEuler(e.set(rnd() * 0.4, rnd() * 6.28, rnd() * 0.4)), s.set(sz, sz, sz));
@@ -419,6 +428,31 @@
     sun.position.copy(_v.copy(W.sunDir).multiplyScalar(1400)).add(sun.target.position);
   };
   W.shake = (s) => { C.shake = Math.max(C.shake, s); };
+  /** verilen noktaların hepsi güvenli alana (üst çubuk ve alt düğmelerin dışına) sığacak kamerayı bulur; kamerayı değiştirmez */
+  W.fitCam = function (pts, o) {
+    o = o || {};
+    const save = Object.assign({}, C), safe = { l: o.side || 24, r: W.w - (o.side || 24), t: o.top || 80, b: W.h - (o.bottom || 140) };
+    const sw = safe.r - safe.l, sh = safe.b - safe.t;
+    let tx = 0, tz = 0; for (const p of pts) { tx += p.x; tz += p.z; } tx /= pts.length; tz /= pts.length;
+    let dist = o.dist || 600;
+    const yaw = o.yaw || 0, pitch = o.pitch || 0.6;
+    for (let it = 0; it < 40; it++) {
+      Object.assign(C, { tx, tz, dist, yaw, pitch, tw: null, shake: 0 }); W.updateCamera(0); W.camera.updateMatrixWorld();
+      let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, bad = false;
+      for (const p of pts) { const s = W.project(p.x, p.y, p.z); if (!s.vis) { bad = true; break; } x0 = Math.min(x0, s.x); x1 = Math.max(x1, s.x); y0 = Math.min(y0, s.y); y1 = Math.max(y1, s.y); }
+      if (bad) { dist *= 1.15; continue; }
+      const sc = Math.max((x1 - x0) / sw, (y1 - y0) / sh);
+      const dx = (x0 + x1) / 2 - (safe.l + safe.r) / 2, dy = (y0 + y1) / 2 - (safe.t + safe.b) / 2;
+      const k = (2 * dist * Math.tan((W.fovEff() * Math.PI / 180) / 2)) / W.h, kv = k / Math.max(0.35, Math.sin(pitch));
+      const rx = Math.cos(yaw), rz = -Math.sin(yaw), fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+      tx += (rx * dx * k - fx * dy * kv) * 0.8; tz += (rz * dx * k - fz * dy * kv) * 0.8;
+      dist = clamp(dist * clamp(sc / (o.fill || 0.92), 0.8, 1.25), C.minD, C.maxD);
+      if (Math.abs(dx) < 2 && Math.abs(dy) < 2 && Math.abs(sc - (o.fill || 0.92)) < 0.02) break;
+    }
+    const res = { tx, tz, dist, yaw, pitch };
+    Object.assign(C, save); W.updateCamera(0); W.camera.updateMatrixWorld();
+    return res;
+  };
 
   // ekran → zemin (yükseklik alanına ışın yürütme)
   const _ray = new T.Raycaster(), _ndc = new T.Vector2();

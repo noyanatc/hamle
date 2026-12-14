@@ -2,6 +2,8 @@ node_modules/
 shots/
 *.log
 .env
-araclar/
+araclar/*
+!araclar/sinema/
+araclar/sinema/*/
 _indir/
 _v2/

@@ -1,7 +1,7 @@
 /* HAMLE 4 — kampanya: tarih şeridi menü, rütbe merdiveni, zorluk, savaş içi rehber, fragman; Malazgirt ve Ayn Calut */
 (function (H) {
   'use strict';
-  H.VERSION = '4.0.0';
+  H.VERSION = '4.1.0';
   const W = H.World, A = H.Army, V = H.VAT, F = H.FX, AU = H.Audio;
   const $ = (s, el) => (el || document).querySelector(s);
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -87,6 +87,7 @@
       <canvas id="cv"></canvas>
       <div id="vignette"></div>
       <div id="pins"></div>
+      <video id="film" playsinline muted preload="auto" disablepictureinpicture hidden></video>
       <div id="hud" hidden>
         <header id="top"></header>
         <div id="pausedTag" hidden>DURAKLATILDI · emir verebilirsin</div>
@@ -98,13 +99,14 @@
       <div id="cineText" aria-live="polite"></div>
       <div id="letter" hidden><i></i><i></i></div>
       <button id="skip" hidden>Geç ›</button>
+      <button id="filmSnd" hidden aria-label="Ses"></button>
       <div id="rankUp" hidden></div>
       <div id="page"></div>
       <div id="sheet" hidden></div>
     </div>`;
     el = { app: $('#app'), cv: $('#cv'), pins: $('#pins'), hud: $('#hud'), top: $('#top'), chips: $('#chips'), deploy: $('#deployBar'),
       radial: $('#radial'), cine: $('#cineText'), letter: $('#letter'), skip: $('#skip'), page: $('#page'), sheet: $('#sheet'), paused: $('#pausedTag'),
-      tut: $('#tut'), rank: $('#rankUp') };
+      tut: $('#tut'), rank: $('#rankUp'), film: $('#film'), filmSnd: $('#filmSnd') };
     UI.el = el;
     AU.on = P.sound;
     document.addEventListener('pointerdown', () => AU.init(), { capture: true });
@@ -136,7 +138,7 @@
     let last = performance.now();
     const loop = (now) => {
       const dt = Math.min(0.05, (now - last) / 1000); last = now;
-      try { frame(dt); } catch (e) { console.error(e); }
+      if (!st.frozen) try { frame(dt); } catch (e) { console.error(e); }
       requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
@@ -207,7 +209,8 @@
     const wantCov = !glowOk ? 0 : m === 'deploy' ? 0.9 : (st.covGlow > 0 || (st.tut && st.tut.active && st.tut.glow)) ? 1 : (st.sel && m === 'battle') ? 0.45 : 0;
     st.covGlow = Math.max(0, (st.covGlow || 0) - dt);
     W.coverU.value += (wantCov * (0.75 + 0.25 * Math.sin(performance.now() / 300)) - W.coverU.value) * Math.min(1, dt * 4);
-    W.render(dt);
+    // video tam ekranı kaplarken altındaki 3D çizilmez (pil ve ısı); son yarım saniyede geçiş için yeniden çizilir
+    const fv = el.film; if (!(st.film && !fv.paused && fv.currentTime > 0.2 && fv.duration - fv.currentTime > 0.6)) W.render(dt);
     if (m === 'battle' || m === 'deploy' || m === 'result') { drawPins(); if (st.hudT === undefined || (st.hudT += dt) > 0.25) { st.hudT = 0; topBar(); chips(); } }
     if (st.tut) tutFrame(dt);
     if (st.radial && st.radial.state !== 'ok') closeRadial();
@@ -241,9 +244,24 @@
     if (!sw) return;
     const cx = sx / sw, cz = sz / sw;
     let sp = 0; for (const [x, z, wg] of pts) if (wg >= 2) sp = Math.max(sp, Math.hypot(x - cx, z - cz));
-    const dist = clamp(240 + sp * 1.3, 300, 600), k = Math.min(1, dt * 0.6);
-    C.tx += (cx - C.tx) * k; C.tz += (cz + 40 - C.tz) * k; C.dist += (dist - C.dist) * k * 0.6; C.pitch += (0.56 - C.pitch) * k * 0.4;
+    // kendi görünür birliklerin de kadraja girsin (yalnız aksiyona yakınlaşıp yedekleri düğmelerin arkasına itmesin)
+    for (const u of S.units) if (u.side === 0 && u.state === 'ok' && !u.hidden) { const w = W.toWorld(u.x, u.y); sp = Math.max(sp, Math.hypot(w.x - cx, w.z - cz) * 0.8 + u.r * 0.3); }
+    const dist = clamp(240 + sp * 1.3, 300, 760), k = Math.min(1, dt * 0.6);
+    C.tx += (cx - C.tx) * k; C.tz += (cz + 40 - C.tz) * k; C.dist += (dist - C.dist) * k * 0.6; C.pitch += (((L.frame && L.frame.battle && L.frame.battle.dirPitch) || 0.56) - C.pitch) * k * 0.4;
     let dy = -C.yaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI; C.yaw += dy * k * 0.2;
+    keepOwnVisible(dt);
+  }
+  // kendi birliklerin alttaki düğmelerin arkasında kalmasın: kamera onları yumuşakça yukarı alır
+  function keepOwnVisible(dt) {
+    let maxY = -1e9;
+    for (const U of A.units) {
+      const u = U.u; if (u.side !== 0 || u.state !== 'ok' || U.alive <= 0) continue;
+      const c = A.centerOf(U), dz = u.r * 0.3 * Math.cos(W.cam.yaw), dx = u.r * 0.3 * Math.sin(W.cam.yaw);
+      const s = W.project(c.x + dx, c.y + 3, c.z + dz); // birliğin kameraya yakın (alt) kenarı
+      if (s.vis && s.x > 0 && s.x < W.w && s.y < W.h + 160) maxY = Math.max(maxY, s.y);
+    }
+    const over = maxY - (W.h - 150);
+    if (over > 0) { pan(0, -over * Math.min(1, dt * 14)); if (maxY > W.h - 40) W.cam.dist = Math.min(W.cam.maxD, W.cam.dist * (1 + dt * 0.6)); }
   }
   const userCam = () => { st.userCamT = performance.now(); };
 
@@ -386,13 +404,39 @@
     else if (st.mode === 'trailer') endTrailer();
     else if (st.cine) { endCine(true); clearSay(); }
   };
+  // ---------- önceden işlenmiş ara videolar (Blender Cycles, oyundaki aynı modellerle) ----------
+  const FILMS = { malazgirt: 1, ayncalut: 1, fragman: 1 };
+  function filmOn(name) {
+    const v = el.film;
+    if (!FILMS[name] || /nofilm/.test(location.hash)) return false;
+    v.poster = 'assets/v/' + name + '.jpg';
+    v.src = 'assets/v/' + name + '.mp4';
+    v.muted = true; v.hidden = false; v.classList.remove('off'); st.film = name;
+    v.onerror = () => filmOff();
+    v.onended = () => { if (st.mode === 'intro') endIntro(); else if (st.mode === 'trailer') endTrailer(); };
+    const p = v.play(); if (p && p.catch) p.catch(() => filmOff());
+    filmSndBtn();
+    return true;
+  }
+  function filmOff() {
+    const v = el.film; if (!st.film) return;
+    st.film = null; el.filmSnd.hidden = true;
+    v.classList.add('off');
+    setTimeout(() => { if (!st.film) { v.pause(); v.hidden = true; v.removeAttribute('src'); v.load(); } }, 500);
+  }
+  function filmSndBtn() {
+    const b = el.filmSnd; b.hidden = false; b.innerHTML = svg(P.sound ? 'sound' : 'mute');
+    b.onclick = (e) => { e.stopPropagation(); P.sound = !P.sound; save(); AU.init(); AU.setOn(P.sound); if (P.sound) AU.startDrums(st.mode === 'trailer' ? 84 : ((L.cine && L.cine.drums) || 64)); filmSndBtn(); };
+  }
+  /** video oynarken sinema zamanı videonun zamanıdır: kamera ve yazılar videoyla aynı anda biter */
+  function filmTime(t, dt) { const v = el.film; return st.film && !v.paused && v.currentTime > 0 ? v.currentTime : t + dt; }
   function letterOn() { el.letter.hidden = false; requestAnimationFrame(() => el.letter.classList.add('on')); el.skip.hidden = false; }
   function letterOff() { el.letter.classList.remove('on'); setTimeout(() => { if (!st.cine && st.mode !== 'intro' && st.mode !== 'trailer') el.letter.hidden = true; }, 400); el.skip.hidden = true; }
 
   // ---------- menü: rütbe merdiveni + tarih şeridi ----------
   function menu() {
     st.mode = 'menu'; st.result = null; st.paused = false; st.tut = null; tutHide();
-    el.hud.hidden = true; el.sheet.hidden = true; el.rank.hidden = true; closeRadial(); clearSay(); letterOff();
+    el.hud.hidden = true; el.sheet.hidden = true; el.rank.hidden = true; closeRadial(); clearSay(); letterOff(); filmOff();
     el.pins.innerHTML = ''; pinEls.clear(); F.clear();
     AU.stopDrums();
     if (!st.S || st.S.t > 0 || st.script || st.S.L !== L) { newSim(false); A.build(st.S); }
@@ -489,13 +533,14 @@
     el.page.hidden = true; el.page.innerHTML = ''; el.hud.hidden = true; el.sheet.hidden = true; closeRadial(); clearSay();
     useLevelSync('malazgirt');
     letterOn(); AU.init(); AU.startDrums(84);
+    filmOn('fragman');
   }
   UI.trailer = trailer;
   function useLevelSync(id) { // fragman Malazgirt arazisinde çekilir (modeller zaten yüklü)
     if (W.level !== LV(id)) W.setLevel(LV(id));
   }
   function trailerFrame(dt) {
-    st.trailT += dt;
+    st.trailT = filmTime(st.trailT, dt);
     const t = st.trailT;
     let i = SHOTS.length; for (let k = 0; k < SHOTS.length; k++) if (t >= SHOTS[k].t0 && t < SHOTS[k].t0 + SHOTS[k].dur) i = k;
     if (i !== st.trailShot) {
@@ -536,7 +581,7 @@
   function endTrailer() {
     if (st.mode !== 'trailer') return;
     P.seenTrailer = true; save();
-    AU.stopDrums(); clearSay();
+    AU.stopDrums(); clearSay(); filmOff();
     st.mode = 'menu-wait'; st.trail = null;
     A.setModels(L.models); W.setLevel(L); F.clear();
     newSim(false); A.build(st.S);
@@ -552,6 +597,7 @@
     letterOn(); clearSay();
     const c = L.cine, D = L.difficulty || {}, cfg = diffCfg();
     AU.init(); AU.startDrums(c.drums || 64);
+    filmOn(L.id);
     const T = (ms, f) => setTimeout(() => { if (st.mode === 'intro') f(); }, ms);
     T(500, () => showText('title', `<b>${c.title}</b><span>${c.sub}</span>`));
     T(4200, () => { el.cine.className = 'hide title'; });
@@ -563,7 +609,7 @@
     } else T(12000, () => AU.horn());
   }
   function introCam(dt) {
-    st.introT += dt;
+    st.introT = filmTime(st.introT, dt);
     const t = st.introT, K = L.cine.keys;
     let i = 0; while (i < K.length - 2 && t > K[i + 1].t) i++;
     const a = K[i], b = K[i + 1];
@@ -575,7 +621,7 @@
   }
   function endIntro() {
     if (st.mode !== 'intro') return;
-    clearSay(); letterOff();
+    clearSay(); letterOff(); filmOff();
     // ilk oynayış: hazırlık ekranı yok, rehber savaşın içinde öğretir
     if (L.id === 'malazgirt' && !P.tutDone) { st.mode = 'deploy'; newSim(false); A.build(st.S); startBattle(false, true); }
     else deploy();
@@ -588,7 +634,7 @@
     newSim(!!script); A.build(st.S); F.clear();
     el.page.hidden = true; el.sheet.hidden = true; el.rank.hidden = true; el.hud.hidden = false; el.paused.hidden = true;
     AU.startDrums(72);
-    W.camTo({ tx: 0, tz: 330, dist: 800, yaw: 0, pitch: 0.9, fov: 40 }, 1.2);
+    W.camTo(frameCam('deploy'), 1.2);
     el.deploy.hidden = false;
     const hintOk = P.diff !== 'zor';
     el.deploy.innerHTML = `${hintOk ? `<button class="ghost" data-a="hint" aria-label="İpucu">${svg('hint')}</button>` : ''}<button class="ghost wide" data-a="cmd">Komutanın Hamlesi</button><button class="gold" data-a="go">Savaşı Başlat</button>`;
@@ -599,6 +645,21 @@
     const glow = diffCfg().glow;
     setTimeout(() => { if (st.mode === 'deploy') say('Ordunu yerleştir', P.seenTip ? 'Birliğe dokun: emir. Sürükle: yer değiştir.' : `Birliğine dokun: emir ver. Sürükle: yerini değiştir.${glow ? ' Parlayan yerler gizlenme yeri.' : ''}`); P.seenTip = true; save(); }, 700);
   }
+  /** başlangıç kadrajı: kendi ordun, görünen düşman ve bölümün önemli arazisi; üst çubuk ve alt düğmelerin dışında */
+  function frameCam(kind) {
+    const fr = (L.frame && L.frame[kind]) || {}, pts = [];
+    const add = (x, z, r) => { for (const [a, b] of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]]) pts.push({ x: x + a, y: W.heightAt(x + a, z + b) + 4, z: z + b }); };
+    for (const u of st.S.units) {
+      if (u.state === 'gone' || (u.side === 1 && u.hidden && !u.revealed)) continue;
+      if (u.side === 1 && fr.ownOnly) continue;
+      const w = W.toWorld(u.x, u.y); add(w.x, w.z, u.r * 0.45);
+    }
+    for (const [x, y] of (L.frame && L.frame.extra) || []) { const w = W.toWorld(x, y); add(w.x, w.z, 0); }
+    const deployK = kind === 'deploy';
+    const c = W.fitCam(pts, { pitch: fr.pitch || (deployK ? 0.9 : 0.62), yaw: fr.yaw || 0, top: 74, bottom: deployK ? 196 : 122, fill: fr.fill || 0.94 });
+    return Object.assign(c, { fov: 40 });
+  }
+  UI.frameCam = frameCam;
   function cmdMove() { closeRadial(); st.script = true; startBattle(true); }
 
   // ---------- savaş ----------
@@ -609,7 +670,8 @@
     el.deploy.hidden = true; el.sheet.hidden = true; el.hud.hidden = false; el.paused.hidden = true;
     P.plays[L.id] = (P.plays[L.id] || 0) + 1; save();
     AU.init(); AU.horn(); AU.startDrums(96);
-    W.camTo({ tx: 0, tz: 120, dist: 560, yaw: 0, pitch: 0.62, fov: 40 }, 1.4);
+    W.camTo(frameCam('battle'), 1.4);
+    st.userCamT = performance.now() - 8000 + 6500; // açılış kadrajı ~6 sn kalsın, sonra yönetmen kamera devralır
     const T = UIT();
     if (tutorial) tutStart();
     else say(script ? 'Komutanın Hamlesi' : 'Savaş başladı!', script ? T.watch : T.start);
@@ -1116,4 +1178,7 @@
   UI.intro = () => intro();
   UI.deploy = (script) => deploy(script);
   UI.useLevel = useLevel;
+  // kayıt kancaları (Blender ara videoları için): döngüyü dondur, kare kare ilerlet
+  UI.freeze = (on) => { st.frozen = !!on; };
+  UI.stepFrame = (dt) => frame(dt);
 })(globalThis.Hamle = globalThis.Hamle || {});
