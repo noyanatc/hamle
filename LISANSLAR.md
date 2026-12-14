@@ -6,18 +6,12 @@ Oyundaki bütün 3D modeller ve dokular **CC0 1.0 (Kamu Malı)** lisanslıdır. 
 
 | Kullanıldığı yer | Kaynak | Yazar | Lisans |
 |---|---|---|---|
-| Bizans piyadesi ve sancaktarı (`byz_inf`, `byz_ban`) — temel gövde `Knight_Male` | Ultimate Animated Character Pack | Quaternius (quaternius.com) | CC0 1.0 |
-| Bizans süvarisi, sancaktarı ve İmparator Romanos (`byz_cav`, `byz_cbn`, `byz_cmd`) — binici `Knight_Golden_Male` | Ultimate Animated Character Pack | Quaternius | CC0 1.0 |
-| Selçuklu atlı okçusu, sancaktar ve Alp Arslan (`sel_cav`, `sel_cbn`, `sel_cmd`) — binici `Ninja_Sand` | Ultimate Animated Character Pack | Quaternius | CC0 1.0 |
-| Selçuklu gulam süvarisi (`sel_gul`) — binici `Soldier_Male` | Ultimate Animated Character Pack | Quaternius | CC0 1.0 |
-| Memlük ağır süvarisi (`mam_cav`) — binici `Soldier_Male`, yeniden renklendirildi | Ultimate Animated Character Pack | Quaternius | CC0 1.0 |
-| Baybars'ın atlı okçuları, Memlük sancaktarı ve Kutuz (`mam_lcav`, `mam_cbn`, `mam_cmd`) — binici `Ninja_Sand`, yeniden renklendirildi | Ultimate Animated Character Pack | Quaternius | CC0 1.0 |
-| Moğol atlı okçusu, ağır süvarisi, tuğcusu ve Kitbuka (`mon_cav`, `mon_hcav`, `mon_cbn`, `mon_cmd`) — binici `Ninja_Sand` / `Soldier_Male`, yeniden renklendirildi; kürk börk ve tuğ bizim yaptığımız basit geometri | Ultimate Animated Character Pack + Ultimate Animated Animals | Quaternius | CC0 1.0 |
-| Moğol yardımcı piyadesi ve sancaktarı (`mon_inf`, `mon_ban`; fragmandaki Haçlı şövalyeleri de bunlar) — temel gövde `Knight_Male` | Ultimate Animated Character Pack | Quaternius | CC0 1.0 |
-| Atlar (`Horse`, `Horse_White`) ve at animasyonları (yürüme, dörtnala, ölüm) | Ultimate Animated Animals | Quaternius | CC0 1.0 |
-| Yürüme, koşma, kılıç vurma, ok atma, vurulma, ölüm, zafer animasyonları | Ultimate Animated Character Pack (aynı iskelet) | Quaternius | CC0 1.0 |
+| Bütün askerlerin gövdeleri (HAMLE 5): Bizans piyade/süvari/İmparator — `Knight`; Selçuklu ve Memlük atlı okçuları, gulamlar, komutanlar — `Rogue` / `Rogue_Hooded`; Moğol süvari ve piyadesi — `Barbarian`. Tombul oranlar, yeniden boyandı | KayKit Adventurers Character Pack 1.0 (github.com/KayKit-Game-Assets) | Kay Lousberg (kaylousberg.com) | CC0 1.0 |
+| Bizans miğferi (`Knight_Helmet`, altın-kırmızıya boyandı), kalkanlar (`Rectangle_Shield`, `Badge_Shield`, `Round_Shield`, `Barbarian_Round_Shield`, yeniden boyandı), İmparator pelerini | KayKit Adventurers Character Pack 1.0 | Kay Lousberg | CC0 1.0 |
+| Yürüme, koşma, kılıç vurma, ok atma, vurulma, ölüm, sevinme animasyonları | KayKit Adventurers Character Pack 1.0 (aynı iskelet) | Kay Lousberg | CC0 1.0 |
+| Atlar (`Horse`, `Horse_White`) ve at animasyonları; HAMLE 5'te kısa bacak, büyük gövde ve büyük kafa olacak şekilde yeniden biçimlendirildi | Ultimate Animated Animals | Quaternius (quaternius.com) | CC0 1.0 |
 
-Kalkan, mızrak, yay, sadak, sancak, sorguç, sarık-miğfer ve at çulu, `araclar/pisir.mjs` içinde kodla üretilmiş basit geometrilerdir (bu projeye ait). Modeller aynı araçla yeniden boyandı, tek bir iskelete bağlandı ve animasyon dokusuna (VAT) pişirildi.
+Sivri sarık-miğferler, kürk börkler, sorguçlar, yaylar, sadaklar, mızraklar, sancaklar ve at çulları `araclar/pisir.mjs` ve `araclar/kaykit.mjs` içinde kodla üretilmiş yumuşak geometrilerdir (bu projeye ait). Modeller aynı araçla yeniden boyandı, tek bir iskelete bağlandı ve animasyon dokusuna (VAT) pişirildi. (HAMLE 4.1 ve öncesinde gövdeler Quaternius Ultimate Animated Character Pack'tendi, o da CC0 1.0.)
 
 Lisans metni: https://creativecommons.org/publicdomain/zero/1.0/
 

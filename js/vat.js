@@ -13,6 +13,7 @@
     uniform float uPQ;
     attribute vec4 aAnim;
     attribute vec4 aFx;
+    attribute vec4 aPrev;
     attribute vec4 aSkI;
     attribute vec4 aSkW;
     attribute float aWave;
@@ -25,14 +26,23 @@
       vec4 c = texelFetch(uBones, ivec2(x + 2, r), 0);
       return mat4(a.x, b.x, c.x, 0.0, a.y, b.y, c.y, 0.0, a.z, b.z, c.z, 0.0, a.w, b.w, c.w, 1.0);
     }
-    mat4 vatSkin() {
-      float el = (uTime - aAnim.z) * abs(aAnim.w);
-      float f = aAnim.w > 0.0 ? mod(el, aAnim.y) : clamp(el, 0.0, aAnim.y - 1.0);
-      int r = int(aAnim.x + floor(max(f, 0.0)));
+    int vatRow(vec4 a) {
+      float el = (uTime - a.z) * abs(a.w);
+      float f = a.w > 0.0 ? mod(el, a.y) : clamp(el, 0.0, a.y - 1.0);
+      return int(a.x + floor(max(f, 0.0)));
+    }
+    mat4 vatAt(int r) {
       mat4 m = vatBone(r, aSkI.x) * aSkW.x;
       if (aSkW.y > 0.0) m += vatBone(r, aSkI.y) * aSkW.y;
       if (aSkW.z > 0.0) m += vatBone(r, aSkI.z) * aSkW.z;
       if (aSkW.w > 0.0) m += vatBone(r, aSkI.w) * aSkW.w;
+      return m;
+    }
+    mat4 vatSkin() {
+      mat4 m = vatAt(vatRow(aAnim));
+      // klipler arası yumuşak geçiş (0.22 sn)
+      float cf = (uTime - aFx.w) / 0.22;
+      if (cf < 1.0 && aPrev.y > 0.0) { float k = smoothstep(0.0, 1.0, max(cf, 0.0)); m = vatAt(vatRow(aPrev)) * (1.0 - k) + m * k; }
       return m;
     }
     vec3 vatPos() {
@@ -76,7 +86,7 @@
   function makeMaterial(rig, pq) {
     const ud = { uBones: { value: rig.tex }, uPQ: { value: pq } };
     const m = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
-    m.userData = ud; inject(m, false);
+    m.userData = ud; inject(m, false); if (H.toon) H.toon(m);
     const d = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking });
     d.userData = ud; inject(d, true);
     return { m, d };
@@ -108,6 +118,7 @@
         g.boundingSphere = new T.Sphere(new T.Vector3(), 1e5);
         const anim = new T.InstancedBufferAttribute(new Float32Array(cap * 4), 4); anim.setUsage(T.DynamicDrawUsage);
         const fx = new T.InstancedBufferAttribute(new Float32Array(cap * 4), 4); fx.setUsage(T.DynamicDrawUsage);
+        const pv = new T.InstancedBufferAttribute(new Float32Array(cap * 4), 4); pv.setUsage(T.DynamicDrawUsage); g.setAttribute('aPrev', pv);
         g.setAttribute('aAnim', anim); g.setAttribute('aFx', fx);
         const mesh = new T.InstancedMesh(g, mats.m, cap);
         mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
@@ -116,18 +127,19 @@
         mesh.castShadow = k < 2; mesh.receiveShadow = false;
         mesh.frustumCulled = false; mesh.count = 0;
         scene.add(mesh);
-        return { mesh, anim: anim.array, fx: fx.array, mat: mesh.instanceMatrix.array, col: mesh.instanceColor.array, n: 0 };
+        return { mesh, anim: anim.array, fx: fx.array, prev: pv.array, mat: mesh.instanceMatrix.array, col: mesh.instanceColor.array, n: 0 };
       });
     }
     begin() { for (const l of this.lods) l.n = 0; }
     /** bir kopya ekle: m: 16'lık matris dizisi (sütun öncelikli), clip, t0, rate, opa, hit, phase, tint */
-    push(lod, e, clip, t0, rate, opa, hit, phase, r, g, b) {
+    push(lod, e, clip, t0, rate, opa, hit, phase, r, g, b, pc, pt0, prate, tc) {
       const L = this.lods[lod]; if (L.n >= this.cap) return;
       const i = L.n++;
       L.mat.set(e, i * 16);
       const c = clip;
       L.anim[i * 4] = c.row; L.anim[i * 4 + 1] = c.frames; L.anim[i * 4 + 2] = t0; L.anim[i * 4 + 3] = c.loop ? c.fps * rate : -c.fps * rate;
-      L.fx[i * 4] = opa; L.fx[i * 4 + 1] = hit; L.fx[i * 4 + 2] = phase; L.fx[i * 4 + 3] = 0;
+      L.fx[i * 4] = opa; L.fx[i * 4 + 1] = hit; L.fx[i * 4 + 2] = phase; L.fx[i * 4 + 3] = pc ? tc : -1e4;
+      if (pc) { L.prev[i * 4] = pc.row; L.prev[i * 4 + 1] = pc.frames; L.prev[i * 4 + 2] = pt0; L.prev[i * 4 + 3] = pc.loop ? pc.fps * prate : -pc.fps * prate; } else L.prev[i * 4 + 1] = 0;
       L.col[i * 3] = r; L.col[i * 3 + 1] = g; L.col[i * 3 + 2] = b;
     }
     end() {
@@ -139,6 +151,7 @@
         const a = m.geometry.attributes.aAnim, f = m.geometry.attributes.aFx;
         a.needsUpdate = true; a.clearUpdateRanges(); a.addUpdateRange(0, L.n * 4);
         f.needsUpdate = true; f.clearUpdateRanges(); f.addUpdateRange(0, L.n * 4);
+        const pa = m.geometry.attributes.aPrev; pa.needsUpdate = true; pa.clearUpdateRanges(); pa.addUpdateRange(0, L.n * 4);
       }
     }
     clip(n) { return this.rig.clips[n] || this.rig.clips.idle; }

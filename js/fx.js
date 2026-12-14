@@ -11,18 +11,19 @@
   function softTex() {
     const c = document.createElement('canvas'); c.width = c.height = 64;
     const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-    gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.45, 'rgba(255,255,255,0.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    // yumuşak, yuvarlak kenarlı puf (gauss benzeri düşüş)
+    for (let i = 0; i <= 8; i++) { const r = i / 8; gr.addColorStop(r, 'rgba(255,255,255,' + Math.exp(-r * r * 4.2).toFixed(3) + ')'); }
     g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
     return new T.CanvasTexture(c);
   }
   F.init = function (scene) {
     F.scene = scene;
     // ok: gövde + uç + tüy
-    const shaft = new T.BoxGeometry(0.16, 0.16, 4.2);
-    const head = new T.ConeGeometry(0.22, 0.7, 4).rotateX(Math.PI / 2).translate(0, 0, 2.45);
+    const shaft = new T.CylinderGeometry(0.09, 0.09, 4.2, 6).rotateX(Math.PI / 2);
+    const head = new T.ConeGeometry(0.22, 0.7, 8).rotateX(Math.PI / 2).translate(0, 0, 2.45);
     const fl = new T.BoxGeometry(0.05, 0.55, 0.9).translate(0, 0, -1.8);
     const geo = merge([shaft, head, fl]);
-    arrowMesh = new T.InstancedMesh(geo, new T.MeshLambertMaterial({ color: '#3d2a18' }), NA);
+    arrowMesh = new T.InstancedMesh(geo, new T.MeshLambertMaterial({ color: '#5a3a1e' }), NA); if (H.toon) H.toon(arrowMesh.material);
     arrowMesh.instanceMatrix.setUsage(T.DynamicDrawUsage); arrowMesh.frustumCulled = false; arrowMesh.count = 0; arrowMesh.castShadow = true;
     scene.add(arrowMesh);
     arrows = [];

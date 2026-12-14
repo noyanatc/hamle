@@ -33,7 +33,8 @@
   // ---------- dokular ----------
   function loadTex(url, rep) {
     const t = new T.TextureLoader().load(url, () => { W.dirty = true; });
-    t.wrapS = t.wrapT = T.RepeatWrapping; t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4;
+    t.wrapS = t.wrapT = T.RepeatWrapping; t.colorSpace = T.SRGBColorSpace; t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter;
+    t.anisotropy = W.renderer ? W.renderer.capabilities.getMaxAnisotropy() : 8; // eğik bakışta netlik: cihazın en yükseği
     return t;
   }
   function canvasTex(w, h, draw) {
@@ -106,6 +107,8 @@
     for (const k of lk.extraHills) HILLS.push(Object.assign({}, k));
     W.fort = null;
     buildSky(G); buildTerrain(G, L); buildMountains(G); if (lk.landmark === 'fort') buildFortress(G); if (lk.landmark === 'spring') buildSpring(G, L); buildGrass(G); buildRocks(G); if (lk.trees) buildTrees(G, lk.trees);
+    // stilize ışık: arazi ve dağlar yumuşak geçişli, diğerleri 3 kademeli
+    G.traverse((o) => { if (o.material && !Array.isArray(o.material)) H.toon(o.material, { soft: o === W.terrain || o.userData.soft, rim: o === W.terrain || o.userData.soft ? 0.25 : 1 }); });
     if (!W.markers) { W.markers = new T.Group(); S.add(W.markers); }
     W.dirty = true;
   };
@@ -130,13 +133,13 @@
         float fbm(vec2 p){ float s=0., a=.5; for(int i=0;i<5;i++){ s+=a*n2(p); p*=2.03; a*=.5; } return s; }
         void main(){
           vec3 d = normalize(vD); float y = max(d.y, 0.0);
-          vec3 zen = vec3(0.30, 0.50, 0.80), mid = vec3(0.62, 0.72, 0.84);
+          vec3 zen = vec3(0.24, 0.47, 0.86), mid = vec3(0.66, 0.74, 0.88);
           vec3 c = mix(uHor, mid, smoothstep(0.0, 0.18, y)); c = mix(c, zen, smoothstep(0.15, 0.75, y));
           float s = max(dot(d, uSun), 0.0);
           c += vec3(1.0, 0.78, 0.48) * (pow(s, 6.0) * 0.35 + pow(s, 64.0) * 0.6) + vec3(1.0, 0.95, 0.8) * smoothstep(0.9993, 0.9997, s) * 2.5;
           // ince bulutlar
           vec2 uv = d.xz / (d.y + 0.12) * 1.6 + vec2(uTime * 0.004, 0.0);
-          float cl = smoothstep(0.52, 0.85, fbm(uv)) * smoothstep(0.02, 0.25, y);
+          float cl = smoothstep(0.5, 0.72, fbm(uv)) * smoothstep(0.02, 0.25, y);
           c = mix(c, vec3(1.0, 0.95, 0.88) + vec3(0.2, 0.12, 0.0) * pow(s, 4.0), cl * 0.55);
           if (d.y < 0.0) c = uHor;
           gl_FragColor = vec4(c, 1.0);
@@ -225,8 +228,8 @@
     }
     g.setAttribute('color', new T.BufferAttribute(col, 3));
     g.computeVertexNormals();
-    const m = new T.MeshLambertMaterial({ vertexColors: true, flatShading: true });
-    const mesh = new T.Mesh(g, m); S.add(mesh);
+    const m = new T.MeshLambertMaterial({ vertexColors: true });
+    const mesh = new T.Mesh(g, m); mesh.userData.soft = true; S.add(mesh);
   }
   function smoothstep01(v, a, b) { return smooth((v - a) / (b - a)); }
 
@@ -281,11 +284,11 @@
   }
   // ---------- zeytin ve meşe ağaçları (yamaçlarda) ----------
   function buildTrees(S, N) {
-    const trunk = new T.CylinderGeometry(0.7, 1.0, 6, 5); trunk.translate(0, 3, 0);
-    const crown = new T.IcosahedronGeometry(4.6, 0); crown.scale(1, 0.75, 1); crown.translate(0, 8, 0);
+    const trunk = new T.CylinderGeometry(0.7, 1.0, 6, 10); trunk.translate(0, 3, 0);
+    const crown = new T.IcosahedronGeometry(4.6, 2); crown.scale(1, 0.75, 1); crown.translate(0, 8, 0); H.smoothGeo(crown);
     const mt = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), v = new T.Vector3(), s = new T.Vector3(), col = new T.Color();
     const mT = new T.InstancedMesh(trunk, new T.MeshLambertMaterial({ color: '#5a4630' }), N);
-    const mC = new T.InstancedMesh(crown, new T.MeshLambertMaterial({ color: '#ffffff', flatShading: true }), N);
+    const mC = new T.InstancedMesh(crown, new T.MeshLambertMaterial({ color: '#ffffff' }), N);
     let k = 0;
     for (let i = 0; i < N * 6 && k < N; i++) {
       const x = (rnd() - 0.5) * 2400, z = -1600 + rnd() * 2600;
@@ -367,11 +370,11 @@
 
   // ---------- kayalar ----------
   function buildRocks(S) {
-    const geo = new T.DodecahedronGeometry(1, 1);
+    const geo = new T.DodecahedronGeometry(1, 2);
     const p = geo.attributes.position;
     for (let i = 0; i < p.count; i++) { const f = 0.8 + 0.35 * Math.sin(p.getX(i) * 5.1 + p.getY(i) * 3.3 + p.getZ(i) * 4.7); p.setXYZ(i, p.getX(i) * f, p.getY(i) * f * 0.6, p.getZ(i) * f); }
-    geo.computeVertexNormals();
-    const m = new T.MeshLambertMaterial({ color: '#9b8e7c', flatShading: true });
+    H.smoothGeo(geo);
+    const m = new T.MeshLambertMaterial({ color: '#9b8e7c' });
     const lk = W.look, N = lk.rocks || 420, NH = Math.round(N * (lk.rockHillFrac || 0.52)), HN = Math.min(HILLS.length, lk.rockHills || 2);
     const mesh = new T.InstancedMesh(geo, m, N);
     const mt = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), v = new T.Vector3(), s = new T.Vector3(), col = new T.Color();
@@ -388,7 +391,7 @@
   }
 
   // ---------- kamera ----------
-  const C = W.cam = { tx: 0, tz: 150, dist: 300, yaw: 0, pitch: 0.68, fov: 40, shake: 0, tw: null, minD: 45, maxD: 1100 };
+  const C = W.cam = { tx: 0, tz: 150, dist: 300, yaw: 0, pitch: 0.68, fov: 40, shake: 0, tw: null, minD: 45, maxD: 1100, vx: 0, vz: 0, zd: null };
   W.camSet = function (o) { Object.assign(C, o); C.tw = null; };
   /** sinematik geçiş: hedef değerlere süre boyunca yumuşak */
   W.camTo = function (o, dur, ease) {
@@ -406,6 +409,12 @@
       k = tw.ease === 'linear' ? k : tw.ease === 'out' ? 1 - Math.pow(1 - k, 3) : k * k * (3 - 2 * k);
       for (const key in tw.to) C[key] = lerp(tw.from[key], tw.to[key], k);
       if (tw.t >= tw.dur) C.tw = null;
+      C.vx = C.vz = 0; C.zd = null;
+    } else {
+      // kaydırma ataleti: parmak kalkınca kamera yumuşakça süzülüp durur
+      if (C.vx || C.vz) { C.tx += C.vx * dt; C.tz += C.vz * dt; const f = Math.exp(-dt * 4.2); C.vx *= f; C.vz *= f; if (Math.hypot(C.vx, C.vz) < 2) C.vx = C.vz = 0; }
+      // yumuşak zoom: hedef uzaklığa üstel yaklaşım
+      if (C.zd != null) { C.dist += (C.zd - C.dist) * (1 - Math.exp(-dt * 11)); if (Math.abs(C.zd - C.dist) < 0.3) { C.dist = C.zd; C.zd = null; } }
     }
     C.tx = clamp(C.tx, W.bounds.x0, W.bounds.x1); C.tz = clamp(C.tz, W.bounds.z0, W.bounds.z1);
     C.dist = clamp(C.dist, C.minD, C.maxD); C.pitch = clamp(C.pitch, 0.12, 1.3);

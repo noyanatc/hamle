@@ -163,7 +163,7 @@
         else if (f.sp < 0.8) clip = opts.victory === u.side ? 'victory' : 'idle';
         else if (f.sp < K.walk * 1.6) { clip = 'walk'; rate = clamp(f.sp / K.walk, 0.6, 1.7); }
         else { clip = 'run'; rate = clamp(f.sp / K.run, 0.55, 1.8); }
-        if (clip !== f.clip) { f.clip = clip; f.t0 = now - f.ph * 3; }
+        if (clip !== f.clip) { if (f.clip) { f.pc = f.clip; f.pt0 = f.t0; f.prate = f.rate; f.tc = now; } f.clip = clip; f.t0 = now - f.ph * 3; }
         f.rate = rate;
         if (U.hitT > 0 && Math.random() < dt * 0.5) f.hit = 1;
         f.hit = Math.max(0, f.hit - dt * 5);
@@ -178,7 +178,8 @@
         _m.compose(_v.set(f.x, y, f.z), _q.setFromEuler(_e.set(0, f.h, 0)), _s.set(sc, sc, sc));
         const br = U.sel ? 1.3 : 1;
         const tint = 0.9 + f.ph * 0.2;
-        f.B.push(lod, _m.elements, f.B.clip(f.clip), f.t0, f.rate, hiddenMine ? 0.42 : 1, f.hit, f.ph, br * tint, br * tint, br * tint);
+        const fade = f.pc && now - f.tc < 0.25;
+        f.B.push(lod, _m.elements, f.B.clip(f.clip), f.t0, f.rate, hiddenMine ? 0.42 : 1, f.hit, f.ph, br * tint, br * tint, br * tint, fade ? f.B.clip(f.pc) : null, f.pt0, f.prate, f.tc);
       }
       U.hitT = Math.max(0, U.hitT - dt);
     }
@@ -205,7 +206,7 @@
       kill(f, now);
     }
   }
-  function kill(f, now) { f.dead = true; f.deadT = now; f.clip = 'death'; f.t0 = now; f.vx = f.vz = 0; A.corpses++; }
+  function kill(f, now) { f.dead = true; f.deadT = now; if (f.clip && f.clip !== 'death') { f.pc = f.clip; f.pt0 = f.t0; f.prate = f.rate || 1; f.tc = now; } f.clip = 'death'; f.t0 = now; f.vx = f.vz = 0; A.corpses++; }
   /** sancağı düşür (komutan kaçtığında) */
   A.dropBanner = function (U) {
     const b = U.figs.find((x) => x.banner && !x.dead);
@@ -221,7 +222,8 @@
     const lod = dd < 200 ? 0 : dd < 520 ? 1 : 2;
     const sc = f.U.K.s;
     _m.compose(_v.set(f.x, y, f.z), _q.setFromEuler(_e.set(0, f.h, 0)), _s.set(sc, sc, sc));
-    f.B.push(lod, _m.elements, f.B.clip('death'), f.t0, 1, 1, 0, f.ph, 0.85, 0.82, 0.78);
+    const fade = f.pc && now - f.tc < 0.25;
+    f.B.push(lod, _m.elements, f.B.clip('death'), f.t0, 1, 1, 0, f.ph, 0.85, 0.82, 0.78, fade ? f.B.clip(f.pc) : null, f.pt0, f.prate, f.tc);
   }
 
   // ---------- ulaklar ----------

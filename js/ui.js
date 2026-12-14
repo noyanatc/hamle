@@ -1,7 +1,7 @@
 /* HAMLE 4 — kampanya: tarih şeridi menü, rütbe merdiveni, zorluk, savaş içi rehber, fragman; Malazgirt ve Ayn Calut */
 (function (H) {
   'use strict';
-  H.VERSION = '4.1.0';
+  H.VERSION = '5.0.0';
   const W = H.World, A = H.Army, V = H.VAT, F = H.FX, AU = H.Audio;
   const $ = (s, el) => (el || document).querySelector(s);
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -1055,6 +1055,7 @@
       ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY });
       if (st.mode === 'intro' || st.mode === 'trailer') { UI.skipCine(); return; }
       if (st.cine) { UI.skipCine(); return; }
+      W.cam.vx = W.cam.vz = 0; // dokununca süzülme durur
       if (ptrs.size === 1) {
         const own0 = (st.mode === 'deploy' || st.mode === 'battle') ? hitUnit(e.clientX, e.clientY, 0) : null;
         gest = { kind: 'tap', u: own0 && own0.state === 'ok' ? own0 : null, pts: [], btn: e.button, t0: performance.now() };
@@ -1101,12 +1102,13 @@
       const p = ptrs.get(e.pointerId); ptrs.delete(e.pointerId);
       if (!gest || !p) return;
       if (gest.kind === 'two') { if (ptrs.size === 0) gest = null; return; }
+      if (gest.kind === 'pan') { const C = W.cam; if (performance.now() - (pan.t || 0) < 60) { const sp = Math.hypot(C.pvx, C.pvz), mx = 2400; const kk = sp > mx ? mx / sp : 1; C.vx = C.pvx * kk; C.vz = C.pvz * kk; } C.pvx = C.pvz = 0; }
       if (gest.kind === 'tap') tap(p.x, p.y, gest);
       else if (gest.kind === 'path') endPath(gest);
       gest = null;
     };
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', (e) => { ptrs.delete(e.pointerId); if (gest && gest.kind === 'path') F.path(null); gest = null; });
-    cv.addEventListener('wheel', (e) => { e.preventDefault(); W.cam.tw = null; userCam(); W.cam.dist = clamp(W.cam.dist * Math.exp(e.deltaY * 0.0012), W.cam.minD, W.cam.maxD); }, { passive: false });
+    cv.addEventListener('wheel', (e) => { e.preventDefault(); W.cam.tw = null; userCam(); const C = W.cam; C.zd = clamp((C.zd == null ? C.dist : C.zd) * Math.exp(e.deltaY * 0.0012), C.minD, C.maxD); }, { passive: false });
     el.skip.onclick = (e) => { e.stopPropagation(); UI.skipCine(); };
     el.radial.addEventListener('pointerdown', (e) => { if (e.target === el.radial) { closeRadial(); } });
     window.addEventListener('keydown', (e) => { if (e.key === ' ') togglePause(); if (e.key === 'Escape') { closeRadial(); UI.skipCine(); } });
@@ -1116,8 +1118,11 @@
     const k = (2 * C.dist * Math.tan((W.fovEff() * Math.PI / 180) / 2)) / W.h;
     const kv = k / Math.max(0.35, Math.sin(C.pitch));
     const rx = Math.cos(C.yaw), rz = -Math.sin(C.yaw), fx = -Math.sin(C.yaw), fz = -Math.cos(C.yaw);
-    C.tx += -rx * dx * k + fx * dy * kv;
-    C.tz += -rz * dx * k + fz * dy * kv;
+    const mx = -rx * dx * k + fx * dy * kv, mz = -rz * dx * k + fz * dy * kv;
+    C.tx += mx; C.tz += mz; C.zd = null;
+    // son hareketlerden hız tahmini (atalet için)
+    const now = performance.now(), dtp = Math.max(8, now - (pan.t || 0)) / 1000; pan.t = now;
+    const a = dtp > 0.1 ? 1 : 0.35; C.pvx = (C.pvx || 0) * (1 - a) + (mx / dtp) * a; C.pvz = (C.pvz || 0) * (1 - a) + (mz / dtp) * a; C.vx = C.vz = 0;
   }
   function clampDeploy(g) {
     const s = W.toSim(g.x, g.z);

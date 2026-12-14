@@ -1,11 +1,11 @@
 /* HAMLE — çevrimdışı önbellek (ilk yüklemeden sonra internetsiz çalışır).
    Sayfa önce ağdan istenir (yeni sürüm hemen gelsin), ağ yoksa önbellekten açılır. */
-const VERSION = 'hamle-v4-1-0';
+const VERSION = 'hamle-v5-0-0';
 const FILES = [
   './', 'index.html', 'css/style.css', 'manifest.webmanifest',
   'vendor/three.min.js',
   'js/sim.js', 'js/levels/_common.js', 'js/levels/03-malazgirt.js', 'js/levels/05-ayncalut.js',
-  'js/world.js', 'js/vat.js', 'js/army.js', 'js/fx.js', 'js/audio.js', 'js/ui.js',
+  'js/toon.js', 'js/world.js', 'js/vat.js', 'js/army.js', 'js/fx.js', 'js/audio.js', 'js/ui.js',
   'assets/m/byz_ban.bin', 'assets/m/byz_cav.bin', 'assets/m/byz_cbn.bin', 'assets/m/byz_cmd.bin', 'assets/m/byz_inf.bin', 'assets/m/models.json', 'assets/m/rig_cav.bin', 'assets/m/rig_inf.bin', 'assets/m/sel_cav.bin', 'assets/m/sel_cbn.bin', 'assets/m/sel_cmd.bin', 'assets/m/sel_gul.bin',
   'assets/m/mam_cav.bin', 'assets/m/mam_cbn.bin', 'assets/m/mam_cmd.bin', 'assets/m/mam_lcav.bin',
   'assets/m/mon_ban.bin', 'assets/m/mon_cav.bin', 'assets/m/mon_cbn.bin', 'assets/m/mon_cmd.bin', 'assets/m/mon_hcav.bin', 'assets/m/mon_inf.bin',
