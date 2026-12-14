@@ -1,6 +1,6 @@
 /* HAMLE — çevrimdışı önbellek (ilk yüklemeden sonra internetsiz çalışır).
    Sayfa önce ağdan istenir (yeni sürüm hemen gelsin), ağ yoksa önbellekten açılır. */
-const VERSION = 'hamle-v5-0-0';
+const VERSION = 'hamle-v5-0-1';
 const FILES = [
   './', 'index.html', 'css/style.css', 'manifest.webmanifest',
   'vendor/three.min.js',

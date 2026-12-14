@@ -1,7 +1,7 @@
 /* HAMLE 4 — kampanya: tarih şeridi menü, rütbe merdiveni, zorluk, savaş içi rehber, fragman; Malazgirt ve Ayn Calut */
 (function (H) {
   'use strict';
-  H.VERSION = '5.0.0';
+  H.VERSION = '5.0.1';
   const W = H.World, A = H.Army, V = H.VAT, F = H.FX, AU = H.Audio;
   const $ = (s, el) => (el || document).querySelector(s);
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);

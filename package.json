@@ -1,6 +1,6 @@
 {
   "name": "hamle",
-  "version": "5.0.0",
+  "version": "5.0.1",
   "description": "HAMLE — Malazgirt 1071, 3D mobil tarih stratejisi",
   "scripts": {
     "test": "node test/balance.js malazgirt 80 && node test/duzen.js",
